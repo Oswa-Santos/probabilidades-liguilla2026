@@ -1,0 +1,2791 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulador Estadístico Liga MX — Liguilla Apertura 2026 (100,000 Simulaciones)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes popIn {
+      0% { opacity: 0; transform: translateY(8px) scale(0.99); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-pop {
+      animation: popIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes spinOnce {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    .spin-trigger {
+      animation: spinOnce 0.45s ease-out;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased selection:bg-emerald-500 selection:text-white">
+
+  <!-- BARRA SUPERIOR COMPACTA -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <!-- Marca y Título -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-600 via-teal-600 to-slate-900 flex items-center justify-center text-white shadow-md shadow-emerald-600/20 shrink-0">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="9.5" />
+            <polygon points="12 7 15.8 9.8 14.3 14.2 9.7 14.2 8.2 9.8" fill="currentColor" fill-opacity="0.25" />
+            <path d="M12 2.5V7M21 9.5l-5.2.3M17.8 19.8L14.3 14.2M6.2 19.8l3.5-5.6M3 9.5l5.2.3" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-display font-extrabold text-base sm:text-lg tracking-tight text-slate-900">
+              Simulador Liguilla Liga MX
+            </h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">
+              Apertura 2026 · Post-J17
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 font-medium">
+            Modelo Dixon-Coles Poisson · <span class="text-slate-700 font-semibold">100,000 simulaciones</span> · Cuartos de Final definidos
+          </p>
+        </div>
+      </div>
+
+      <!-- Controles de Simulación en Vivo -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Indicador de velocidad de ejecución -->
+        <div id="sim-stats-badge" class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 tabular-nums">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span id="sim-time-text">100,000 sims en 0.0 ms</span>
+        </div>
+
+        <!-- Botón de reiniciar escenarios activos (oculto si no hay series fijadas) -->
+        <button
+          id="btn-reset-overrides-top"
+          type="button"
+          onclick="resetAllOverrides()"
+          class="hidden items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 transition cursor-pointer"
+        >
+          <span>↺ Reiniciar Liguilla</span>
+        </button>
+
+        <!-- BOTÓN DIRECTO PARA SIMULAR MARCADORES DE TODA LA LIGUILLA -->
+        <button
+          id="btn-open-ida"
+          type="button"
+          onclick="openIdaSimulatorView()"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-emerald-950 bg-emerald-100 hover:bg-emerald-200 active:scale-[0.98] shadow-xs border border-emerald-300 transition cursor-pointer"
+        >
+          <span>⚽ Simular Marcadores Liguilla</span>
+        </button>
+
+        <!-- BOTÓN APARTE PARA VER LAS LLAVES COMPLETAS 4TOS -> SEMIS -> FINAL -->
+        <button
+          id="btn-open-brackets"
+          type="button"
+          onclick="openBracketsView()"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-900 bg-amber-300 hover:bg-amber-200 active:scale-[0.98] shadow-sm border border-amber-400/80 transition cursor-pointer"
+        >
+          <span>🏆 Ver Llaves 4tos · Semis · Final</span>
+        </button>
+
+        <!-- Botón principal Volver a simular -->
+        <button
+          id="btn-resimulate"
+          type="button"
+          onclick="triggerResimulation()"
+          class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 active:scale-[0.98] shadow-md shadow-emerald-600/20 transition cursor-pointer"
+        >
+          <svg id="resim-icon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <polyline points="21 3 21 9 15 9" />
+          </svg>
+          <span>Volver a simular</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- CONTENEDOR PRINCIPAL -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- SELECTOR INTERACTIVO DE LOS 18 CLUBES (TRAS JORNADA 17) -->
+    <section aria-label="Selector de equipo" class="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/90 shadow-sm">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400">1. Selecciona un equipo para ver su camino en la Liguilla</span>
+        </div>
+        <div class="flex items-center gap-3 text-[11px] font-semibold text-slate-500">
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Clasificado a 4tos (1°–8°)</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span>Eliminado tras J17 (9°–18°)</span>
+        </div>
+      </div>
+
+      <!-- Grid adaptable de escudos -->
+      <div id="team-selector-grid" class="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-9 gap-2">
+        <!-- Generado dinámicamente por JS -->
+      </div>
+    </section>
+
+    <!-- CONTENEDOR DINÁMICO DEL DASHBOARD DEL EQUIPO SELECCIONADO (CLASIFICADO O ELIMINADO) -->
+    <div id="team-dashboard-container" class="transition-all">
+      <!-- Renderizado por JS según si el equipo clasificó (1°-8°) o quedó eliminado (9°-18°) -->
+    </div>
+
+    <!-- SECCIÓN DE SIMULACIÓN DE 4TOS DE FINAL, LLAVES COMPLETAS Y TABLA FINAL J17 -->
+    <section id="secondary-tabs-section" class="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden scroll-mt-24">
+      <!-- Navegación de Pestañas -->
+      <div class="px-4 sm:px-6 pt-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70">
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            id="tab-btn-qf"
+            type="button"
+            onclick="switchSecondaryTab('qf')"
+            class="px-4 py-2.5 rounded-t-2xl text-xs sm:text-sm font-bold border-b-2 border-emerald-600 text-emerald-700 bg-white transition cursor-pointer"
+          >
+            ⚔️ Simulador Liguilla (4tos · Semis · Final)
+          </button>
+          <button
+            id="tab-btn-brackets"
+            type="button"
+            onclick="switchSecondaryTab('brackets')"
+            class="px-4 py-2.5 rounded-t-2xl text-xs sm:text-sm font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition cursor-pointer"
+          >
+            🏆 Llaves Completas y Campeón
+          </button>
+          <button
+            id="tab-btn-table"
+            type="button"
+            onclick="switchSecondaryTab('table')"
+            class="px-4 py-2.5 rounded-t-2xl text-xs sm:text-sm font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition cursor-pointer"
+          >
+            📊 Tabla General Final (J17)
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2 pb-2 sm:pb-0">
+          <span id="override-counter-pill" class="hidden px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
+            0 series modificadas
+          </span>
+          <button
+            id="btn-reset-overrides-tab"
+            type="button"
+            onclick="resetAllOverrides()"
+            class="hidden px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-100 border border-slate-200 transition cursor-pointer"
+          >
+            Limpiar todo
+          </button>
+        </div>
+      </div>
+
+      <!-- PANEL PESTAÑA 1: SIMULADOR COMPLETO DE LIGUILLA (4TOS, SEMIS, FINAL + MATRIZ POISSON) -->
+      <div id="tab-panel-qf" class="p-4 sm:p-6 space-y-7">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-2 mb-1">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                ⚽ Predicción Paso a Paso · Ida y Vuelta hasta el Campeón
+              </span>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-indigo-50 text-indigo-800 border border-indigo-200">
+                📊 Matriz Poisson de Marcadores en cada cruce
+              </span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-600">
+              Ingresa los marcadores de <strong class="text-slate-900">Ida y/o Vuelta</strong> (o haz clic en cualquier celda de la <strong class="text-slate-900">Matriz Poisson</strong>) en <strong class="text-slate-800">Cuartos</strong>, <strong class="text-slate-800">Semifinales</strong> y <strong class="text-slate-800">Gran Final</strong> para ver cómo cambian en vivo las probabilidades hasta el Campeón.
+            </p>
+          </div>
+          <button
+            type="button"
+            onclick="openBracketsView()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 transition cursor-pointer shrink-0"
+          >
+            <span>🏆 Ver Llaves y Tabla de Campeón →</span>
+          </button>
+        </div>
+
+        <!-- 1. CUARTOS DE FINAL -->
+        <div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h3 class="font-display font-extrabold text-sm sm:text-base text-slate-900">
+              1. Cuartos de Final (4 Series · Avanza con empate global el mejor sembrado)
+            </h3>
+            <span class="text-[11px] font-semibold text-slate-500">Ida en casa del 5°–8° · Vuelta en casa del 1°–4°</span>
+          </div>
+          <div id="qf-matches-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <!-- 4 Series oficiales de Cuartos de Final renderizadas por JS -->
+          </div>
+        </div>
+
+        <!-- 2. SEMIFINALES (CON RE-SIEMBRA OFICIAL) -->
+        <div class="pt-5 border-t border-slate-200/80">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 class="font-display font-extrabold text-sm sm:text-base text-slate-900">
+                2. Semifinales (2 Series · Re-siembra Oficial: 1° vivo vs 4° vivo · 2° vivo vs 3° vivo)
+              </h3>
+              <p class="text-xs text-slate-500">
+                Se actualizan automáticamente según tus resultados de Cuartos. Captura aquí los marcadores de Semifinales para definir la Final.
+              </p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+              Empate global pasa mejor sembrado
+            </span>
+          </div>
+          <div id="sf-matches-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <!-- 2 Series proyectadas/activas de Semifinales renderizadas por JS -->
+          </div>
+        </div>
+
+        <!-- 3. GRAN FINAL -->
+        <div class="pt-5 border-t border-slate-200/80">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 class="font-display font-extrabold text-sm sm:text-base text-slate-900">
+                3. Gran Final Apertura 2026 (Ida y Vuelta · Penales si persiste el empate global)
+              </h3>
+              <p class="text-xs text-slate-500">
+                Simula el marcador de Ida y Vuelta de la Final para proyectar al Campeón del Apertura 2026.
+              </p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
+              🏆 Definición del Título
+            </span>
+          </div>
+          <div id="final-match-grid" class="grid grid-cols-1 gap-4">
+            <!-- Serie proyectada/activa de la Gran Final renderizada por JS -->
+          </div>
+        </div>
+
+        <!-- 4. EXPLORADOR POISSON DE CUALQUIER CRUCE POSIBLE -->
+        <div class="pt-5 border-t border-slate-200/80">
+          <div class="rounded-2xl p-4 sm:p-5 bg-slate-50 border border-slate-200/90">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
+              <div>
+                <h3 class="font-display font-extrabold text-sm sm:text-base text-slate-900">
+                  🔬 Explorador Poisson de Cualquier Cruce Posible de Liguilla
+                </h3>
+                <p class="text-xs text-slate-500">
+                  Elige cualquier combinación entre los 8 clasificados para ver su matriz de calor Dixon-Coles Poisson en <strong class="text-slate-700">Ida</strong> y <strong class="text-slate-700">Vuelta</strong>.
+                </p>
+              </div>
+              <div id="poisson-explorer-controls" class="flex flex-wrap items-center gap-2">
+                <!-- Selectores dinámicos generados por JS -->
+              </div>
+            </div>
+            <div id="poisson-explorer-body" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <!-- Matrices Poisson de Ida y Vuelta del cruce elegido -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANEL PESTAÑA 2: LLAVES COMPLETAS (4TOS -> SEMIS CON RE-SIEMBRA -> FINAL -> CAMPEÓN) -->
+      <div id="tab-panel-brackets" class="hidden p-4 sm:p-6 space-y-6">
+        <!-- Encabezado y estado actual -->
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-100">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="font-display font-extrabold text-base sm:text-lg text-slate-900">
+                Ruta al Título · Liguilla Apertura 2026 (100,000 Simulaciones)
+              </h2>
+              <span id="brackets-status-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                4tos sin fijar · 100,000 sims
+              </span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">
+              Simula Ida y Vuelta con ventaja de localía, <strong>pase por empate global para el mejor sembrado</strong> en 4tos y Semis, y <strong>re-siembra oficial</strong> tras Cuartos.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onclick="switchSecondaryTab('qf')"
+            class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 transition cursor-pointer shrink-0"
+          >
+            <span>⚔️ Simular ganadores de 4tos</span>
+          </button>
+        </div>
+
+        <!-- Barra rápida interactiva para fijar ganadores de 4tos y ver Semis/Final cambiar al instante -->
+        <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200/80">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              ⚡ Ajuste rápido de Cuartos de Final (Semis y Final se recalculan al instante)
+            </span>
+            <button
+              id="btn-reset-quick-qf"
+              type="button"
+              onclick="resetAllOverrides()"
+              class="hidden text-[11px] font-bold text-amber-800 hover:underline cursor-pointer"
+            >
+              ↺ Volver a todo en Auto
+            </button>
+          </div>
+          <div id="quick-qf-strip" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+            <!-- Controles compactos de los 4 cruces de Cuartos generados por JS -->
+          </div>
+        </div>
+
+        <!-- 1. LOS 4 EMPAREJAMIENTOS CONFIRMADOS DE CUARTOS DE FINAL -->
+        <div>
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-3">
+            1. Cuartos de Final Confirmados (Ida y Vuelta · Avanza con empate el mejor sembrado)
+          </h3>
+          <div id="liguilla-qf-brackets" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- 4 Llaves confirmadas renderizadas por JS -->
+          </div>
+        </div>
+
+        <!-- 2. SEMIFINALES CON RE-SIEMBRA OFICIAL Y GRAN FINAL PROYECTADA -->
+        <div class="pt-3 border-t border-slate-100">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+              2. Semifinales (con Re-siembra Oficial: 1° vivo vs 4° vivo · 2° vivo vs 3° vivo) y Gran Final
+            </h3>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+              Re-siembra oficial activa
+            </span>
+          </div>
+          <div id="liguilla-sf-final-brackets" class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <!-- Semifinal 1, Semifinal 2 y Gran Final renderizadas por JS -->
+          </div>
+        </div>
+
+        <!-- 3. PREDICCIÓN DEL CAMPEÓN ACTUAL + TABLA DE PROBABILIDADES POR FASE -->
+        <div class="pt-3 border-t border-slate-100 space-y-4">
+          <div id="champion-prediction-banner">
+            <!-- Renderizado dinámicamente por JS con el favorito al título -->
+          </div>
+
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <h3 class="font-display font-extrabold text-sm sm:text-base text-slate-900">
+                Probabilidades de Avance y Título por Equipo (8 Clasificados)
+              </h3>
+              <p class="text-xs text-slate-500">
+                Probabilidad acumulada de superar cada ronda (<strong class="text-emerald-700">Avanza a Semis</strong>, <strong class="text-indigo-700">Llega a Final</strong>, <strong class="text-amber-700">🏆 Campeón</strong>) y fase exacta de eliminación
+              </p>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto rounded-2xl border border-slate-200">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead class="bg-slate-100/90 text-slate-600 font-bold uppercase text-[11px] tracking-wider border-b border-slate-200">
+                <tr>
+                  <th class="py-3 px-3 text-center">Seed</th>
+                  <th class="py-3 px-3">Club</th>
+                  <th class="py-3 px-3 text-right text-emerald-700">Avanza Semis</th>
+                  <th class="py-3 px-3 text-right text-indigo-700">Llega Final</th>
+                  <th class="py-3 px-3 text-right text-slate-500">Elim. 4tos</th>
+                  <th class="py-3 px-3 text-right text-slate-500">Elim. Semis</th>
+                  <th class="py-3 px-3 text-right text-slate-500">Subcampeón</th>
+                  <th class="py-3 px-3 text-right text-amber-700">🏆 Campeón</th>
+                </tr>
+              </thead>
+              <tbody id="liguilla-table-body" class="divide-y divide-slate-100 tabular-nums">
+                <!-- Generado dinámicamente por JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANEL PESTAÑA 3: TABLA GENERAL FINAL TRAS JORNADA 17 -->
+      <div id="tab-panel-table" class="hidden p-4 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <p class="text-xs sm:text-sm text-slate-600">
+            Tabla General oficial tras disputarse las <strong class="text-slate-900">17 jornadas del Apertura 2026</strong> (153 partidos, 418 goles). Haz clic en cualquier club para inspeccionar su dashboard.
+          </p>
+          <div class="flex items-center gap-3 text-xs font-semibold">
+            <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">1°–8° Cuartos de Final</span>
+            <span class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 border border-rose-200">9°–18° Eliminados</span>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto rounded-2xl border border-slate-200">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="bg-slate-100/90 text-slate-600 font-bold uppercase text-[11px] tracking-wider border-b border-slate-200">
+                <th class="py-3 px-3 text-center">Pos</th>
+                <th class="py-3 px-3">Club</th>
+                <th class="py-3 px-2.5 text-center">JJ</th>
+                <th class="py-3 px-2.5 text-center">Pts</th>
+                <th class="py-3 px-2.5 text-center">GF</th>
+                <th class="py-3 px-2.5 text-center">GC</th>
+                <th class="py-3 px-2.5 text-center">DG</th>
+                <th class="py-3 px-3 text-center">Índice Fuerza</th>
+                <th class="py-3 px-3 text-right">Estado / Campeón</th>
+              </tr>
+            </thead>
+            <tbody id="final-table-body" class="divide-y divide-slate-100 tabular-nums">
+              <!-- Filas generadas por JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- NOTA METODOLÓGICA DEL MODELO ESTADÍSTICO -->
+    <footer class="bg-white rounded-3xl p-5 border border-slate-200/80 text-xs text-slate-500 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div class="space-y-1 max-w-3xl">
+        <p class="font-bold text-slate-700">📐 Metodología del Modelo Estadístico · Liguilla Apertura 2026 (Post-Jornada 17)</p>
+        <p>
+          Cada encuentro de Ida y Vuelta se modela mediante una distribución <strong>Dixon-Coles Poisson bivariada</strong> ($\rho = -0.075$ para corregir empates cerrados de Liguilla) calibrada con las estadísticas completas de las <strong>17 jornadas disputadas</strong> (418 goles en 153 partidos, media 1.366 goles/equipo), el impulso de cierre de torneo y la ventaja histórica de localía (+11.5% xG). En cada una de las <strong>100,000 simulaciones Monte Carlo</strong> se aplica el reglamento oficial: el mejor sembrado cierra la Vuelta en casa y <strong>avanza automáticamente con el empate global</strong> en Cuartos y Semifinales, se aplica <strong>re-siembra oficial</strong> tras Cuartos (`1° vivo vs 4° vivo` y `2° vivo vs 3° vivo`) y la Final se resuelve en Tiempos Extra/Penales (50/50) si persiste la igualdad global.
+        </p>
+      </div>
+      <div class="text-right shrink-0">
+        <span class="inline-block px-3 py-1.5 rounded-xl bg-slate-100 font-semibold text-slate-600">
+          Datos Oficiales Finales J17 · Apertura 2026
+        </span>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. DATOS OFICIALES FINALES LIGA MX — APERTURA 2026 (TRAS JORNADA 17 COMPLETA)
+     * ============================================================================
+     */
+    const NUM_SIMS = 100000;
+    const MAX_GOALS = 10;
+    const STORAGE_KEY_QF_OVERRIDES = 'ligamx_ap2026_liguilla_qf_overrides_v1';
+    const STORAGE_KEY_IDA_SCORES = 'ligamx_ap2026_liguilla_ida_scores_v1';
+    const STORAGE_KEY_TEAM = 'ligamx_ap2026_liguilla_selected_team_v1';
+    const DIXON_COLES_RHO = -0.075;
+    const HOME_ADVANTAGE = 1.115;
+
+    // Tabla General Oficial tras la Jornada 17 completa (18 clubes)
+    const TEAMS = [
+      { id: 0,  seed: 1,  name: 'CD Guadalajara',       short: 'Chivas',    abbr: 'GDL', c1: '#DC2626', c2: '#1E3A8A', txt: '#FFFFFF', pts: 33, gf: 28, ga: 16 },
+      { id: 1,  seed: 2,  name: 'Cruz Azul',            short: 'Cruz Azul', abbr: 'CAZ', c1: '#1D4ED8', c2: '#1E3A8A', txt: '#FFFFFF', pts: 32, gf: 27, ga: 17 },
+      { id: 2,  seed: 3,  name: 'Club América',         short: 'América',   abbr: 'AME', c1: '#FACC15', c2: '#1E3A8A', txt: '#1E3A8A', pts: 30, gf: 31, ga: 16 },
+      { id: 3,  seed: 4,  name: 'Atlas FC',             short: 'Atlas',     abbr: 'ATS', c1: '#DC2626', c2: '#171717', txt: '#FFFFFF', pts: 28, gf: 21, ga: 24 },
+      { id: 4,  seed: 5,  name: 'Deportivo Toluca',     short: 'Toluca',    abbr: 'TOL', c1: '#DC2626', c2: '#991B1B', txt: '#FFFFFF', pts: 27, gf: 30, ga: 18 },
+      { id: 5,  seed: 6,  name: 'Rayados de Monterrey', short: 'Monterrey', abbr: 'MTY', c1: '#1E3A8A', c2: '#0F172A', txt: '#FFFFFF', pts: 27, gf: 25, ga: 21 },
+      { id: 6,  seed: 7,  name: 'Club León',            short: 'León',      abbr: 'LEO', c1: '#15803D', c2: '#14532D', txt: '#FFFFFF', pts: 26, gf: 24, ga: 22 },
+      { id: 7,  seed: 8,  name: 'Club Pachuca',         short: 'Pachuca',   abbr: 'PAC', c1: '#1D4ED8', c2: '#0F172A', txt: '#FFFFFF', pts: 25, gf: 28, ga: 17 },
+      { id: 8,  seed: 9,  name: 'Club Tijuana',         short: 'Tijuana',   abbr: 'TIJ', c1: '#DC2626', c2: '#0F172A', txt: '#FFFFFF', pts: 25, gf: 24, ga: 20, elimNote: 'Igualó en 25 puntos con Pachuca, pero quedó fuera del Top 8 por diferencia de goles (+4 contra +11 de los Tuzos).' },
+      { id: 9,  seed: 10, name: 'Santos Laguna',        short: 'Santos',    abbr: 'SAN', c1: '#16A34A', c2: '#14532D', txt: '#FFFFFF', pts: 25, gf: 22, ga: 20, elimNote: 'También sumó 25 puntos, pero su diferencia de goles (+2) quedó debajo de Pachuca (+11) y Tijuana (+4).' },
+      { id: 10, seed: 11, name: 'Pumas UNAM',           short: 'Pumas',     abbr: 'PUM', c1: '#1E3A8A', c2: '#D97706', txt: '#FFFFFF', pts: 22, gf: 21, ga: 23, elimNote: 'Concluyó a 3 puntos de la zona de Liguilla tras cerrar el torneo con 22 unidades.' },
+      { id: 11, seed: 12, name: 'Querétaro FC',         short: 'Querétaro', abbr: 'QRO', c1: '#1D4ED8', c2: '#0F172A', txt: '#FFFFFF', pts: 21, gf: 18, ga: 23, elimNote: 'Finalizó en el puesto 12° con 21 puntos, a 4 unidades del octavo clasificado.' },
+      { id: 12, seed: 13, name: 'Club Puebla',          short: 'Puebla',    abbr: 'PUE', c1: '#1D4ED8', c2: '#0284C7', txt: '#FFFFFF', pts: 20, gf: 19, ga: 25, elimNote: 'Terminó en la posición 13° con 20 puntos, sin alcanzar el corte de 25 unidades.' },
+      { id: 13, seed: 14, name: 'Atlético de San Luis', short: 'San Luis',  abbr: 'ASL', c1: '#DC2626', c2: '#1E3A8A', txt: '#FFFFFF', pts: 19, gf: 20, ga: 26, elimNote: 'Cerró en el lugar 14° con 19 puntos tras disputar las 17 jornadas.' },
+      { id: 14, seed: 15, name: 'Tigres UANL',          short: 'Tigres',    abbr: 'TIG', c1: '#F59E0B', c2: '#1E3A8A', txt: '#1E3A8A', pts: 16, gf: 18, ga: 25, elimNote: 'Finalizó en la posición 15° con 16 puntos tras un cierre adverso de fase regular.' },
+      { id: 15, seed: 16, name: 'Club Atlante',         short: 'Atlante',   abbr: 'ATL', c1: '#991B1B', c2: '#1E3A8A', txt: '#FFFFFF', pts: 15, gf: 17, ga: 27, elimNote: 'Concluyó su participación en el puesto 16° con 15 unidades.' },
+      { id: 16, seed: 17, name: 'Club Necaxa',          short: 'Necaxa',    abbr: 'NEC', c1: '#DC2626', c2: '#991B1B', txt: '#FFFFFF', pts: 14, gf: 16, ga: 28, elimNote: 'Finalizó en el lugar 17° con 14 puntos.' },
+      { id: 17, seed: 18, name: 'FC Juárez',            short: 'Juárez',    abbr: 'JUA', c1: '#16A34A', c2: '#0F172A', txt: '#FFFFFF', pts: 11, gf: 15, ga: 31, elimNote: 'Ocupó el puesto 18° de la tabla general con 11 puntos.' },
+    ];
+
+    // Emparejamientos oficiales de Cuartos de Final (Apertura 2026)
+    const QF_SERIES = [
+      { slot: 0, high: 0, low: 7, code: '4TOS · 1° vs 8°', idaLabel: 'Ida: Estadio Hidalgo (Pachuca)',              vueltaLabel: 'Vuelta: Estadio Akron (Chivas)' },
+      { slot: 1, high: 1, low: 6, code: '4TOS · 2° vs 7°', idaLabel: 'Ida: Estadio Nou Camp (León)',               vueltaLabel: 'Vuelta: Estadio Ciudad de los Deportes (Cruz Azul)' },
+      { slot: 2, high: 2, low: 5, code: '4TOS · 3° vs 6°', idaLabel: 'Ida: Estadio BBVA (Monterrey)',              vueltaLabel: 'Vuelta: Estadio Ciudad de los Deportes (América)' },
+      { slot: 3, high: 3, low: 4, code: '4TOS · 4° vs 5°', idaLabel: 'Ida: Estadio Nemesio Diez (Toluca)',         vueltaLabel: 'Vuelta: Estadio Jalisco (Atlas)' },
+    ];
+
+    const TEAM_QF_INFO = {};
+    QF_SERIES.forEach((s) => {
+      TEAM_QF_INFO[s.high] = { slot: s.slot, isHigherSeed: true,  opponentId: s.low,  code: s.code, idaLabel: s.idaLabel, vueltaLabel: s.vueltaLabel };
+      TEAM_QF_INFO[s.low]  = { slot: s.slot, isHigherSeed: false, opponentId: s.high, code: s.code, idaLabel: s.idaLabel, vueltaLabel: s.vueltaLabel };
+    });
+
+    /**
+     * ============================================================================
+     * 2. MODELO ESTADÍSTICO DIXON-COLES POISSON CALIBRADO CON LAS 17 JORNADAS
+     * ============================================================================
+     */
+    const totalLeagueGoals = TEAMS.reduce((acc, t) => acc + t.gf, 0);
+    const LEAGUE_AVG_GOALS = totalLeagueGoals / (TEAMS.length * 17);
+
+    const teamRatings = TEAMS.map((t) => {
+      const gfPerGame = t.gf / 17;
+      const gaPerGame = t.ga / 17;
+      const ptsRatio = t.pts / 22.5;
+      // Suavizado bayesiano + impulso de puntos obtenidos
+      const rawAtt = (0.78 * (gfPerGame / LEAGUE_AVG_GOALS) + 0.22 * Math.sqrt(ptsRatio));
+      const rawDef = (0.80 * (gaPerGame / LEAGUE_AVG_GOALS) + 0.20 * (1 / Math.sqrt(Math.max(0.45, ptsRatio))));
+      const att = 0.85 * rawAtt + 0.15 * 1.0;
+      const def = 0.85 * rawDef + 0.15 * 1.0;
+      const powerIndex = Math.round(100 + (att - def) * 32 + (t.pts - 22.5) * 0.65);
+      return { att, def, powerIndex };
+    });
+
+    function getMatchLambdas(homeId, awayId) {
+      const h = teamRatings[homeId];
+      const a = teamRatings[awayId];
+      const lHome = Math.max(0.35, Math.min(3.6, LEAGUE_AVG_GOALS * h.att * a.def * HOME_ADVANTAGE));
+      const lAway = Math.max(0.35, Math.min(3.6, LEAGUE_AVG_GOALS * a.att * h.def / Math.sqrt(HOME_ADVANTAGE)));
+      return { lHome, lAway };
+    }
+
+    function buildPoissonPMF(lambda) {
+      const pmf = new Float64Array(MAX_GOALS + 1);
+      let p = Math.exp(-lambda);
+      let sum = 0;
+      for (let k = 0; k < MAX_GOALS; k++) {
+        pmf[k] = p;
+        sum += p;
+        p = (p * lambda) / (k + 1);
+      }
+      pmf[MAX_GOALS] = Math.max(0, 1 - sum);
+      return pmf;
+    }
+
+    function buildDixonColesJointMatrix(homeId, awayId) {
+      const { lHome, lAway } = getMatchLambdas(homeId, awayId);
+      const pmfH = buildPoissonPMF(lHome);
+      const pmfA = buildPoissonPMF(lAway);
+      const size = MAX_GOALS + 1;
+      const mat = new Float64Array(size * size);
+
+      let total = 0;
+      for (let gh = 0; gh <= MAX_GOALS; gh++) {
+        for (let ga = 0; ga <= MAX_GOALS; ga++) {
+          let tau = 1.0;
+          if (gh === 0 && ga === 0) tau = 1 - lHome * lAway * DIXON_COLES_RHO;
+          else if (gh === 0 && ga === 1) tau = 1 + lHome * DIXON_COLES_RHO;
+          else if (gh === 1 && ga === 0) tau = 1 + lAway * DIXON_COLES_RHO;
+          else if (gh === 1 && ga === 1) tau = 1 - DIXON_COLES_RHO;
+
+          const p = Math.max(0, tau * pmfH[gh] * pmfA[ga]);
+          mat[gh * size + ga] = p;
+          total += p;
+        }
+      }
+
+      if (total > 0) {
+        for (let i = 0; i < mat.length; i++) mat[i] /= total;
+      }
+
+      return { lHome, lAway, mat };
+    }
+
+    // Precalcular todas las series Ida y Vuelta entre los 8 clasificados (0..7)
+    const legModels = new Array(8 * 8).fill(null);
+    const seriesModels = new Array(8 * 8).fill(null);
+
+    (function precomputeLiguillaSeries() {
+      const size = MAX_GOALS + 1;
+      const maxAgg = MAX_GOALS * 2;
+
+      for (let h = 0; h < 8; h++) {
+        for (let a = 0; a < 8; a++) {
+          if (h === a) continue;
+          const dc = buildDixonColesJointMatrix(h, a);
+          let pHomeWin = 0;
+          let pDraw = 0;
+          let pAwayWin = 0;
+          for (let gh = 0; gh <= MAX_GOALS; gh++) {
+            for (let ga = 0; ga <= MAX_GOALS; ga++) {
+              const p = dc.mat[gh * size + ga];
+              if (gh > ga) pHomeWin += p;
+              else if (gh === ga) pDraw += p;
+              else pAwayWin += p;
+            }
+          }
+          legModels[h * 8 + a] = {
+            ...dc,
+            pHomeWin,
+            pDraw,
+            pAwayWin,
+          };
+        }
+      }
+
+      for (let high = 0; high < 8; high++) {
+        for (let low = 0; low < 8; low++) {
+          if (high === low) continue;
+
+          // Ida: en casa de `low` (low = local, high = visita)
+          const ida = legModels[low * 8 + high];
+          // Vuelta: en casa de `high` (high = local, low = visita)
+          const vuelta = legModels[high * 8 + low];
+
+          const aggHigh = new Float64Array(maxAgg + 1);
+          const aggLow = new Float64Array(maxAgg + 1);
+
+          const idaLowGoals = new Float64Array(size);
+          const idaHighGoals = new Float64Array(size);
+          const vueHighGoals = new Float64Array(size);
+          const vueLowGoals = new Float64Array(size);
+
+          for (let g1 = 0; g1 <= MAX_GOALS; g1++) {
+            for (let g2 = 0; g2 <= MAX_GOALS; g2++) {
+              const pIda = ida.mat[g1 * size + g2];
+              idaLowGoals[g1] += pIda;
+              idaHighGoals[g2] += pIda;
+
+              const pVue = vuelta.mat[g1 * size + g2];
+              vueHighGoals[g1] += pVue;
+              vueLowGoals[g2] += pVue;
+            }
+          }
+
+          for (let g1 = 0; g1 <= MAX_GOALS; g1++) {
+            for (let g2 = 0; g2 <= MAX_GOALS; g2++) {
+              aggHigh[g1 + g2] += idaHighGoals[g1] * vueHighGoals[g2];
+              aggLow[g1 + g2] += idaLowGoals[g1] * vueLowGoals[g2];
+            }
+          }
+
+          let pHighWinsAgg = 0;
+          let pTieAgg = 0;
+          let pLowWinsAgg = 0;
+
+          for (let a = 0; a <= maxAgg; a++) {
+            const pa = aggHigh[a];
+            if (pa === 0) continue;
+            pTieAgg += pa * aggLow[a];
+            for (let b = 0; b < a; b++) {
+              pHighWinsAgg += pa * aggLow[b];
+            }
+            for (let b = a + 1; b <= maxAgg; b++) {
+              pLowWinsAgg += pa * aggLow[b];
+            }
+          }
+
+          // En 4tos y Semis el empate global favorece al mejor sembrado (`high`)
+          const pAdvQfSfHigh = Math.min(1, Math.max(0, pHighWinsAgg + pTieAgg));
+          // En la Gran Final el empate global se define en Tiempos Extra / Penales (50% / 50%)
+          const pAdvFinalHigh = Math.min(1, Math.max(0, pHighWinsAgg + 0.5 * pTieAgg));
+
+          let bestIdaScore = '1-1';
+          let bestIdaP = -1;
+          let bestVueScore = '1-0';
+          let bestVueP = -1;
+
+          for (let g1 = 0; g1 <= 5; g1++) {
+            for (let g2 = 0; g2 <= 5; g2++) {
+              const p1 = ida.mat[g1 * size + g2];
+              if (p1 > bestIdaP) {
+                bestIdaP = p1;
+                bestIdaScore = `${g1}-${g2}`;
+              }
+              const p2 = vuelta.mat[g1 * size + g2];
+              if (p2 > bestVueP) {
+                bestVueP = p2;
+                bestVueScore = `${g1}-${g2}`;
+              }
+            }
+          }
+
+          seriesModels[high * 8 + low] = {
+            high,
+            low,
+            idaMat: ida.mat,
+            vueltaMat: vuelta.mat,
+            idaXgLow: ida.lHome,
+            idaXgHigh: ida.lAway,
+            vueXgHigh: vuelta.lHome,
+            vueXgLow: vuelta.lAway,
+            pHighWinsAgg,
+            pTieAgg,
+            pLowWinsAgg,
+            pAdvQfSfHigh,
+            pAdvFinalHigh,
+            bestIdaScore,
+            bestVueScore,
+          };
+        }
+      }
+    })();
+
+    /**
+     * ============================================================================
+     * 3. ESTADO DE LA APLICACIÓN Y MOTOR MONTE CARLO (100,000 SIMULACIONES)
+     * ============================================================================
+     */
+    const STORAGE_KEY_FULL_STATE = 'ligamx_ap2026_liguilla_full_state_v2';
+    let selectedTeamId = 0; // Chivas (Superlíder #1) por defecto
+    let activeSecondaryTab = 'qf';
+    let simResults = null;
+
+    // Estado por serie: { idaLow: null|int, idaHigh: null|int, vueHigh: null|int, vueLow: null|int, override: null|'HIGH'|'LOW' }
+    function createEmptySeriesState() {
+      return { idaLow: null, idaHigh: null, vueHigh: null, vueLow: null, override: null };
+    }
+
+    let qfSeriesState = [
+      createEmptySeriesState(),
+      createEmptySeriesState(),
+      createEmptySeriesState(),
+      createEmptySeriesState(),
+    ];
+    // Diccionarios indexados por "${highId}_${lowId}" para Semifinales y Gran Final
+    let sfSeriesMap = {};
+    let finalSeriesMap = {};
+
+    // Estado visual de matrices Poisson abiertas en tarjetas (`"qf_0": "ida" | "vuelta" | null`, etc.)
+    let openMatrixLegByCard = {
+      qf_0: 'ida',
+      qf_1: null,
+      qf_2: null,
+      qf_3: null,
+      sf_0: 'ida',
+      sf_1: null,
+      final_0: 'ida',
+    };
+
+    // Estado del Explorador Poisson de Cualquier Cruce Posible
+    let explorerHighId = 0; // Chivas (#1)
+    let explorerLowId = 2;  // América (#3)
+
+    function sanitizeSeriesState(raw) {
+      const clean = createEmptySeriesState();
+      if (!raw || typeof raw !== 'object') return clean;
+      ['idaLow', 'idaHigh', 'vueHigh', 'vueLow'].forEach((k) => {
+        if (Number.isInteger(raw[k]) && raw[k] >= 0 && raw[k] <= 15) {
+          clean[k] = raw[k];
+        }
+      });
+      if (raw.override === 'HIGH' || raw.override === 'LOW') {
+        clean.override = raw.override;
+      }
+      return clean;
+    }
+
+    function isSeriesStateModified(st) {
+      if (!st) return false;
+      return (
+        st.override !== null ||
+        st.idaLow !== null ||
+        st.idaHigh !== null ||
+        st.vueHigh !== null ||
+        st.vueLow !== null
+      );
+    }
+
+    function getStageSeriesState(stage, keyOrSlot) {
+      if (stage === 'qf') {
+        return qfSeriesState[keyOrSlot];
+      }
+      if (stage === 'sf') {
+        if (!sfSeriesMap[keyOrSlot]) sfSeriesMap[keyOrSlot] = createEmptySeriesState();
+        return sfSeriesMap[keyOrSlot];
+      }
+      if (!finalSeriesMap[keyOrSlot]) finalSeriesMap[keyOrSlot] = createEmptySeriesState();
+      return finalSeriesMap[keyOrSlot];
+    }
+
+    function loadSavedState() {
+      try {
+        const rawTeam = localStorage.getItem(STORAGE_KEY_TEAM);
+        if (rawTeam !== null) {
+          const parsedTeam = parseInt(rawTeam, 10);
+          if (!Number.isNaN(parsedTeam) && parsedTeam >= 0 && parsedTeam < 18) {
+            selectedTeamId = parsedTeam;
+          }
+        }
+        const rawFull = localStorage.getItem(STORAGE_KEY_FULL_STATE);
+        if (rawFull) {
+          const parsed = JSON.parse(rawFull);
+          if (parsed && typeof parsed === 'object') {
+            if (Array.isArray(parsed.qf) && parsed.qf.length === 4) {
+              qfSeriesState = parsed.qf.map(sanitizeSeriesState);
+            }
+            if (parsed.sf && typeof parsed.sf === 'object') {
+              sfSeriesMap = {};
+              Object.keys(parsed.sf).forEach((k) => {
+                sfSeriesMap[k] = sanitizeSeriesState(parsed.sf[k]);
+              });
+            }
+            if (parsed.final && typeof parsed.final === 'object') {
+              finalSeriesMap = {};
+              Object.keys(parsed.final).forEach((k) => {
+                finalSeriesMap[k] = sanitizeSeriesState(parsed.final[k]);
+              });
+            }
+          }
+        }
+      } catch (err) {
+        // Ignorar errores de almacenamiento
+      }
+    }
+
+    function saveStateToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY_TEAM, String(selectedTeamId));
+        localStorage.setItem(
+          STORAGE_KEY_FULL_STATE,
+          JSON.stringify({
+            qf: qfSeriesState,
+            sf: sfSeriesMap,
+            final: finalSeriesMap,
+          })
+        );
+      } catch (err) {
+        // Ignorar errores de almacenamiento
+      }
+    }
+
+    /**
+     * Calcula las probabilidades exactas de avance para cualquier serie Ida y Vuelta
+     * (`highId < lowId`), considerando marcadores capturados de Ida, Vuelta o ganador fijado.
+     */
+    function computeSeriesAdvanceProb(highId, lowId, st, isFinal = false) {
+      const sMod = seriesModels[highId * 8 + lowId];
+      const safeSt = st || createEmptySeriesState();
+
+      const hasIda = Number.isInteger(safeSt.idaLow) && Number.isInteger(safeSt.idaHigh);
+      const hasVue = Number.isInteger(safeSt.vueHigh) && Number.isInteger(safeSt.vueLow);
+
+      let pHighWinsAgg = sMod.pHighWinsAgg;
+      let pTieAgg = sMod.pTieAgg;
+      let pLowWinsAgg = sMod.pLowWinsAgg;
+
+      if (hasIda && hasVue) {
+        const aggHigh = safeSt.idaHigh + safeSt.vueHigh;
+        const aggLow = safeSt.idaLow + safeSt.vueLow;
+        if (aggHigh > aggLow) {
+          pHighWinsAgg = 1;
+          pTieAgg = 0;
+          pLowWinsAgg = 0;
+        } else if (aggHigh < aggLow) {
+          pHighWinsAgg = 0;
+          pTieAgg = 0;
+          pLowWinsAgg = 1;
+        } else {
+          pHighWinsAgg = 0;
+          pTieAgg = 1;
+          pLowWinsAgg = 0;
+        }
+      } else if (hasIda && !hasVue) {
+        const size = MAX_GOALS + 1;
+        pHighWinsAgg = 0;
+        pTieAgg = 0;
+        pLowWinsAgg = 0;
+        for (let gh = 0; gh <= MAX_GOALS; gh++) {
+          for (let gl = 0; gl <= MAX_GOALS; gl++) {
+            const pVue = sMod.vueltaMat[gh * size + gl];
+            const aggHigh = safeSt.idaHigh + gh;
+            const aggLow = safeSt.idaLow + gl;
+            if (aggHigh > aggLow) pHighWinsAgg += pVue;
+            else if (aggHigh === aggLow) pTieAgg += pVue;
+            else pLowWinsAgg += pVue;
+          }
+        }
+      } else if (!hasIda && hasVue) {
+        const size = MAX_GOALS + 1;
+        pHighWinsAgg = 0;
+        pTieAgg = 0;
+        pLowWinsAgg = 0;
+        for (let gl = 0; gl <= MAX_GOALS; gl++) {
+          for (let gh = 0; gh <= MAX_GOALS; gh++) {
+            const pIda = sMod.idaMat[gl * size + gh];
+            const aggHigh = gh + safeSt.vueHigh;
+            const aggLow = gl + safeSt.vueLow;
+            if (aggHigh > aggLow) pHighWinsAgg += pIda;
+            else if (aggHigh === aggLow) pTieAgg += pIda;
+            else pLowWinsAgg += pIda;
+          }
+        }
+      }
+
+      let pAdvHigh = isFinal
+        ? Math.min(1, Math.max(0, pHighWinsAgg + 0.5 * pTieAgg))
+        : Math.min(1, Math.max(0, pHighWinsAgg + pTieAgg));
+
+      if (safeSt.override === 'HIGH') pAdvHigh = 1;
+      else if (safeSt.override === 'LOW') pAdvHigh = 0;
+
+      return {
+        hasIda,
+        hasVue,
+        idaLow: safeSt.idaLow,
+        idaHigh: safeSt.idaHigh,
+        vueHigh: safeSt.vueHigh,
+        vueLow: safeSt.vueLow,
+        override: safeSt.override,
+        pHighWinsAgg,
+        pTieAgg,
+        pLowWinsAgg,
+        pAdvHigh,
+        pAdvLow: 1 - pAdvHigh,
+      };
+    }
+
+    /**
+     * Explica en lenguaje claro qué necesita cada club en la Vuelta tras el marcador de Ida
+     */
+    function getVueltaRequirementText(highId, lowId, idaLow, idaHigh, isFinal = false) {
+      const hName = TEAMS[highId].short;
+      const lName = TEAMS[lowId].short;
+      const diffHigh = idaHigh - idaLow;
+
+      if (diffHigh === 0) {
+        if (isFinal) {
+          return `Global empatado: quien gane la Vuelta es Campeón; si empatan hay Tiempos Extra / Penales.`;
+        }
+        return `${hName} avanza ganando o empatando la Vuelta; ${lName} necesita ganar la Vuelta.`;
+      }
+      if (diffHigh > 0) {
+        const gWord = diffHigh === 1 ? 'gol' : 'goles';
+        if (isFinal) {
+          return `${hName} es Campeón ganando, empatando o perdiendo por menos de ${diffHigh} ${gWord}; si ${lName} gana por ${diffHigh} ${gWord} van a Penales.`;
+        }
+        return `${hName} avanza ganando, empatando o perdiendo hasta por ${diffHigh} ${gWord}; ${lName} necesita ganar por ${diffHigh + 1}+ goles.`;
+      }
+      const deficit = -diffHigh;
+      if (isFinal) {
+        const gWord = deficit === 1 ? 'gol' : 'goles';
+        return `${hName} necesita ganar por ${deficit + 1}+ goles (si gana por ${deficit} ${gWord} van a Penales); ${lName} es Campeón ganando o empatando.`;
+      }
+      if (deficit === 1) {
+        return `${hName} avanza ganando la Vuelta (con +1 empata global y pasa por tabla); ${lName} avanza ganando o empatando.`;
+      }
+      const allowLose = deficit - 1;
+      const allowWord = allowLose === 1 ? 'gol' : 'goles';
+      return `${hName} necesita ganar la Vuelta por ${deficit}+ goles (con +${deficit} pasa por tabla); ${lName} avanza ganando, empatando o perdiendo hasta por ${allowLose} ${allowWord}.`;
+    }
+
+    /**
+     * Ejecuta 100,000 simulaciones completas de la Liguilla Apertura 2026
+     * (4tos confirmados -> Re-siembra Semis -> Gran Final -> Campeón)
+     */
+    function runMonteCarloSimulation() {
+      const t0 = performance.now();
+
+      const qfExitCounts = new Int32Array(8);
+      const sfReachCounts = new Int32Array(8);
+      const sfExitCounts = new Int32Array(8);
+      const finalReachCounts = new Int32Array(8);
+      const runnerUpCounts = new Int32Array(8);
+      const champCounts = new Int32Array(8);
+
+      // Rivales en Semifinales y Gran Final: team * 8 + opp
+      const sfRivalCounts = new Int32Array(8 * 8);
+      const finalRivalCounts = new Int32Array(8 * 8);
+
+      // Cruces en Semis: slot (0: 1° vivo vs 4° vivo, 1: 2° vivo vs 3° vivo) * 8 * 8 + high * 8 + low
+      const sfSlotMatchupCounts = new Int32Array(2 * 8 * 8);
+      // Cruces en Gran Final: high * 8 + low
+      const finalMatchupCounts = new Int32Array(8 * 8);
+
+      // Precalcular tablas de probabilidad para lookup ultra-rápido dentro de las 100,000 sims
+      const qfAdvProbBySlot = new Float64Array(4);
+      for (let slot = 0; slot < 4; slot++) {
+        const s = QF_SERIES[slot];
+        qfAdvProbBySlot[slot] = computeSeriesAdvanceProb(s.high, s.low, qfSeriesState[slot], false).pAdvHigh;
+      }
+
+      const sfAdvProbLookup = new Float64Array(8 * 8);
+      const finalAdvProbLookup = new Float64Array(8 * 8);
+      for (let high = 0; high < 8; high++) {
+        for (let low = high + 1; low < 8; low++) {
+          const pairKey = `${high}_${low}`;
+          sfAdvProbLookup[high * 8 + low] = computeSeriesAdvanceProb(
+            high,
+            low,
+            sfSeriesMap[pairKey],
+            false
+          ).pAdvHigh;
+          finalAdvProbLookup[high * 8 + low] = computeSeriesAdvanceProb(
+            high,
+            low,
+            finalSeriesMap[pairKey],
+            true
+          ).pAdvHigh;
+        }
+      }
+
+      const qfWinSeeds = new Int32Array(4);
+
+      for (let sim = 0; sim < NUM_SIMS; sim++) {
+        // 1. Simular las 4 llaves confirmadas de Cuartos de Final
+        for (let slot = 0; slot < 4; slot++) {
+          const s = QF_SERIES[slot];
+          const highAdvances = Math.random() < qfAdvProbBySlot[slot];
+
+          if (highAdvances) {
+            qfWinSeeds[slot] = s.high;
+            sfReachCounts[s.high]++;
+            qfExitCounts[s.low]++;
+          } else {
+            qfWinSeeds[slot] = s.low;
+            sfReachCounts[s.low]++;
+            qfExitCounts[s.high]++;
+          }
+        }
+
+        // 2. Re-siembra oficial de Liga MX para Semifinales (ordenar los 4 ganadores por posición en tabla)
+        for (let i = 1; i < 4; i++) {
+          const key = qfWinSeeds[i];
+          let j = i - 1;
+          while (j >= 0 && qfWinSeeds[j] > key) {
+            qfWinSeeds[j + 1] = qfWinSeeds[j];
+            j--;
+          }
+          qfWinSeeds[j + 1] = key;
+        }
+
+        // Semifinal 1: 1° vivo vs 4° vivo | Semifinal 2: 2° vivo vs 3° vivo
+        const sf1High = qfWinSeeds[0];
+        const sf1Low  = qfWinSeeds[3];
+        const sf2High = qfWinSeeds[1];
+        const sf2Low  = qfWinSeeds[2];
+
+        sfSlotMatchupCounts[(0 * 8 + sf1High) * 8 + sf1Low]++;
+        sfSlotMatchupCounts[(1 * 8 + sf2High) * 8 + sf2Low]++;
+
+        sfRivalCounts[sf1High * 8 + sf1Low]++;
+        sfRivalCounts[sf1Low * 8 + sf1High]++;
+        sfRivalCounts[sf2High * 8 + sf2Low]++;
+        sfRivalCounts[sf2Low * 8 + sf2High]++;
+
+        // 3. Simular Semifinales (Ida y Vuelta, cierra en casa y pasa con empate el mejor sembrado)
+        let finA = 0;
+        if (Math.random() < sfAdvProbLookup[sf1High * 8 + sf1Low]) {
+          finA = sf1High;
+          sfExitCounts[sf1Low]++;
+        } else {
+          finA = sf1Low;
+          sfExitCounts[sf1High]++;
+        }
+
+        let finB = 0;
+        if (Math.random() < sfAdvProbLookup[sf2High * 8 + sf2Low]) {
+          finB = sf2High;
+          sfExitCounts[sf2Low]++;
+        } else {
+          finB = sf2Low;
+          sfExitCounts[sf2High]++;
+        }
+
+        finalReachCounts[finA]++;
+        finalReachCounts[finB]++;
+
+        // 4. Simular Gran Final (Ida y Vuelta; mejor sembrado cierra Vuelta en casa)
+        const finHigh = finA < finB ? finA : finB;
+        const finLow  = finA < finB ? finB : finA;
+
+        finalMatchupCounts[finHigh * 8 + finLow]++;
+        finalRivalCounts[finHigh * 8 + finLow]++;
+        finalRivalCounts[finLow * 8 + finHigh]++;
+
+        if (Math.random() < finalAdvProbLookup[finHigh * 8 + finLow]) {
+          champCounts[finHigh]++;
+          runnerUpCounts[finLow]++;
+        } else {
+          champCounts[finLow]++;
+          runnerUpCounts[finHigh]++;
+        }
+      }
+
+      const elapsedMs = performance.now() - t0;
+
+      simResults = {
+        elapsedMs,
+        qfExitCounts,
+        sfReachCounts,
+        sfExitCounts,
+        finalReachCounts,
+        runnerUpCounts,
+        champCounts,
+        sfRivalCounts,
+        finalRivalCounts,
+        sfSlotMatchupCounts,
+        finalMatchupCounts,
+      };
+
+      const timeEl = document.getElementById('sim-time-text');
+      if (timeEl) {
+        timeEl.textContent = `${NUM_SIMS.toLocaleString('es-MX')} sims en ${elapsedMs.toFixed(1)} ms`;
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 4. UTILIDADES VISUALES (ESCUDOS SVG, FORMATEO Y MATRIZ DE CALOR POISSON)
+     * ============================================================================
+     */
+    function getTeamCrestSVG(teamId, sizeClass = 'w-10 h-10') {
+      const t = TEAMS[teamId];
+      const gradId = `crestGrad_${teamId}_${Math.random().toString(36).slice(2, 6)}`;
+      return `
+        <svg class="${sizeClass} shrink-0 drop-shadow-xs" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="${gradId}" x1="6" y1="4" x2="42" y2="44" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="${t.c1}" />
+              <stop offset="100%" stop-color="${t.c2}" />
+            </linearGradient>
+          </defs>
+          <path d="M24 3L41 10V23C41 33.8 33.6 41.9 24 45C14.4 41.9 7 33.8 7 23V10L24 3Z" fill="url(#${gradId})" stroke="#0F172A" stroke-opacity="0.14" stroke-width="1.5" />
+          <path d="M24 6.5L37.5 12.2V22.8C37.5 31.6 31.5 38.4 24 41.1C16.5 38.4 10.5 31.6 10.5 22.8V12.2L24 6.5Z" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="1" />
+          <text x="24" y="27.5" text-anchor="middle" fill="${t.txt}" font-family="Plus Jakarta Sans, Inter, sans-serif" font-weight="800" font-size="11.5" letter-spacing="-0.4">
+            ${t.abbr}
+          </text>
+        </svg>
+      `;
+    }
+
+    function fmtPct(count) {
+      if (count <= 0) return '0.0%';
+      if (count >= NUM_SIMS) return '100%';
+      const pct = (count / NUM_SIMS) * 100;
+      if (pct > 99.9 && count < NUM_SIMS) return '>99.9%';
+      if (pct < 0.1) return '<0.1%';
+      return `${pct.toFixed(1)}%`;
+    }
+
+    /**
+     * Devuelve las clases Tailwind de color para cada celda del cuadro de probabilidades Poisson
+     */
+    function getPoissonCellStyle(prob, maxProb, isSelectedCell) {
+      const ratio = maxProb > 0 ? prob / maxProb : 0;
+      let base = '';
+      if (prob >= maxProb - 1e-6) {
+        base = 'bg-emerald-600 text-white font-extrabold shadow-xs';
+      } else if (ratio >= 0.72) {
+        base = 'bg-emerald-400/90 text-slate-950 font-extrabold';
+      } else if (ratio >= 0.45) {
+        base = 'bg-emerald-200/85 text-emerald-950 font-bold';
+      } else if (ratio >= 0.22) {
+        base = 'bg-emerald-100/85 text-emerald-900 font-semibold';
+      } else if (prob >= 0.01) {
+        base = 'bg-slate-100/85 text-slate-700 font-medium';
+      } else {
+        base = 'bg-slate-50 text-slate-400 font-normal';
+      }
+      const ring = isSelectedCell ? ' ring-2 ring-amber-400 ring-offset-1 z-10' : '';
+      return `${base}${ring}`;
+    }
+
+    /**
+     * Genera el Gráfico de Cuadro con Color del Modelo Dixon-Coles Poisson (0..5 x 0..5 goles)
+     * para cualquier partido (Local `homeId` vs Visita `awayId`).
+     */
+    function renderPoissonHeatmapHTML(homeId, awayId, opts = {}) {
+      const model = legModels[homeId * 8 + awayId];
+      if (!model) return '';
+
+      const homeTeam = TEAMS[homeId];
+      const awayTeam = TEAMS[awayId];
+      const size = MAX_GOALS + 1;
+      const gridMax = 5;
+
+      let maxCellP = 0;
+      let bestGh = 0;
+      let bestGa = 0;
+      for (let gh = 0; gh <= gridMax; gh++) {
+        for (let ga = 0; ga <= gridMax; ga++) {
+          const p = model.mat[gh * size + ga];
+          if (p > maxCellP) {
+            maxCellP = p;
+            bestGh = gh;
+            bestGa = ga;
+          }
+        }
+      }
+
+      const selHome = Number.isInteger(opts.selectedHomeGoals) ? opts.selectedHomeGoals : null;
+      const selAway = Number.isInteger(opts.selectedAwayGoals) ? opts.selectedAwayGoals : null;
+      const interactive = Boolean(opts.onCellClickExpr);
+
+      let rowsHtml = '';
+      for (let gh = 0; gh <= gridMax; gh++) {
+        let cellsHtml = '';
+        for (let ga = 0; ga <= gridMax; ga++) {
+          const p = model.mat[gh * size + ga];
+          const pctText = (p * 100).toFixed(1) + '%';
+          const isSel = selHome === gh && selAway === ga;
+          const cellClass = getPoissonCellStyle(p, maxCellP, isSel);
+          const clickAttr = interactive
+            ? `onclick="${opts.onCellClickExpr.replace('{GH}', gh).replace('{GA}', ga)}"`
+            : '';
+
+          cellsHtml += `
+            <div
+              ${clickAttr}
+              title="${homeTeam.short} ${gh} - ${ga} ${awayTeam.short}: ${(p * 100).toFixed(2)}%${interactive ? ' (Clic para fijar marcador)' : ''}"
+              class="rounded-lg py-1.5 px-0.5 text-center text-[10px] sm:text-[11px] tabular-nums select-none transition ${cellClass} ${interactive ? 'cursor-pointer hover:scale-105' : ''}"
+            >
+              ${pctText}
+            </div>
+          `;
+        }
+
+        rowsHtml += `
+          <div class="grid grid-cols-[26px_repeat(6,minmax(0,1fr))] items-center gap-1">
+            <div class="text-center font-display font-extrabold text-[10px] text-slate-600 bg-slate-100 rounded-md py-1">
+              ${gh}
+            </div>
+            ${cellsHtml}
+          </div>
+        `;
+      }
+
+      const pH = (model.pHomeWin * 100).toFixed(1);
+      const pD = (model.pDraw * 100).toFixed(1);
+      const pA = (model.pAwayWin * 100).toFixed(1);
+
+      return `
+        <div class="rounded-xl p-3 bg-white border border-slate-200/90 space-y-2.5">
+          <!-- Cabecera de la Matriz Poisson -->
+          <div class="flex flex-wrap items-center justify-between gap-1.5">
+            <div class="flex items-center gap-1.5 text-[11px] font-extrabold text-slate-800">
+              <span>📊 Matriz Poisson:</span>
+              <span class="text-emerald-800">${homeTeam.short} (Local)</span>
+              <span class="text-slate-400">vs</span>
+              <span class="text-indigo-800">${awayTeam.short} (Visita)</span>
+            </div>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 tabular-nums">
+              Más probable: ${bestGh}-${bestGa} (${(maxCellP * 100).toFixed(1)}%)
+            </span>
+          </div>
+
+          <!-- Barra resumen 1X2 y Goles Esperados (xG) -->
+          <div class="space-y-1 tabular-nums">
+            <div class="flex items-center justify-between text-[10px] font-bold">
+              <span class="text-emerald-700">1 · ${homeTeam.abbr}: ${pH}% (xG ${model.lHome.toFixed(2)})</span>
+              <span class="text-slate-500">X · Empate: ${pD}%</span>
+              <span class="text-indigo-700">2 · ${awayTeam.abbr}: ${pA}% (xG ${model.lAway.toFixed(2)})</span>
+            </div>
+            <div class="w-full h-2 rounded-full overflow-hidden flex bg-slate-100">
+              <div class="bg-emerald-500 h-full" style="width: ${pH}%"></div>
+              <div class="bg-slate-300 h-full" style="width: ${pD}%"></div>
+              <div class="bg-indigo-500 h-full" style="width: ${pA}%"></div>
+            </div>
+          </div>
+
+          <!-- Eje superior: Goles Visita -->
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-[9px] font-extrabold uppercase tracking-wider text-slate-400 px-1">
+              <span>Filas: Goles ${homeTeam.short}</span>
+              <span>Columnas: Goles ${awayTeam.short} →</span>
+            </div>
+            <div class="grid grid-cols-[26px_repeat(6,minmax(0,1fr))] items-center gap-1">
+              <div class="text-center text-[9px] font-extrabold text-slate-400">L\\V</div>
+              ${[0, 1, 2, 3, 4, 5]
+                .map(
+                  (g) =>
+                    `<div class="text-center font-display font-extrabold text-[10px] text-indigo-800 bg-indigo-50/80 rounded-md py-0.5">${g}</div>`
+                )
+                .join('')}
+            </div>
+
+            <!-- Celdas 0..5 x 0..5 -->
+            <div class="space-y-1">
+              ${rowsHtml}
+            </div>
+          </div>
+
+          <!-- Leyenda de color + acción rápida -->
+          <div class="pt-1.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-500">
+            <div class="flex items-center gap-1">
+              <span>Baja</span>
+              <span class="w-3 h-2.5 rounded-xs bg-slate-100 inline-block"></span>
+              <span class="w-3 h-2.5 rounded-xs bg-emerald-100 inline-block"></span>
+              <span class="w-3 h-2.5 rounded-xs bg-emerald-300 inline-block"></span>
+              <span class="w-3 h-2.5 rounded-xs bg-emerald-600 inline-block"></span>
+              <span>Máx prob.</span>
+            </div>
+            ${interactive ? '<span class="font-semibold text-emerald-700">💡 Haz clic en una celda para aplicar ese marcador</span>' : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * ============================================================================
+     * 5. RENDERIZADO DE COMPONENTES DE INTERFAZ
+     * ============================================================================
+     */
+    function renderTeamSelector() {
+      const grid = document.getElementById('team-selector-grid');
+      if (!grid) return;
+
+      grid.innerHTML = TEAMS.map((t) => {
+        const isQualified = t.id < 8;
+        const isSelected = t.id === selectedTeamId;
+        const champCount = isQualified ? simResults.champCounts[t.id] : 0;
+
+        return `
+          <button
+            type="button"
+            onclick="selectTeam(${t.id})"
+            class="group relative flex flex-col items-center justify-center p-2.5 rounded-2xl border text-center transition cursor-pointer ${
+              isSelected
+                ? 'bg-slate-900 text-white border-slate-900 shadow-md shadow-slate-900/15 scale-[1.02]'
+                : !isQualified
+                ? 'bg-slate-50/80 hover:bg-slate-100 text-slate-500 border-slate-200/80'
+                : 'bg-white hover:bg-emerald-50/50 text-slate-800 border-slate-200 hover:border-emerald-300'
+            }"
+          >
+            <span class="absolute top-2 right-2 w-2 h-2 rounded-full ${isQualified ? 'bg-emerald-500' : 'bg-rose-400'}"></span>
+            <span class="absolute top-1.5 left-2 text-[10px] font-extrabold text-slate-400">
+              ${t.seed}°
+            </span>
+            ${getTeamCrestSVG(t.id, 'w-9 h-9 mb-1')}
+            <span class="font-display font-bold text-[11px] leading-tight truncate w-full">
+              ${t.short}
+            </span>
+            <span class="text-[10px] font-semibold mt-0.5 tabular-nums ${
+              isSelected ? 'text-emerald-300' : !isQualified ? 'text-rose-500' : 'text-emerald-700'
+            }">
+              ${isQualified ? `🏆 ${fmtPct(champCount)}` : 'Eliminado'}
+            </span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    /**
+     * Renderiza el Dashboard Principal del Equipo Seleccionado:
+     * - Si el equipo terminó 9°–18° tras J17: tarjeta limpia de eliminación con el motivo exacto.
+     * - Si el equipo clasificó 1°–8°: Dashboard completo de Liguilla (KPIs, Camino por Fase, Rivales en Semis/Final y Serie de 4tos).
+     */
+    function renderTeamDashboard() {
+      const container = document.getElementById('team-dashboard-container');
+      if (!container) return;
+
+      const t = TEAMS[selectedTeamId];
+      const gd = t.gf - t.ga;
+      const gdStr = gd > 0 ? `+${gd}` : `${gd}`;
+
+      // CASO A: EQUIPO ELIMINADO TRAS LA JORNADA 17 (9°–18°)
+      if (t.id >= 8) {
+        container.innerHTML = `
+          <section class="animate-pop bg-white rounded-3xl p-6 sm:p-10 border border-rose-200/80 shadow-sm text-center">
+            <div class="max-w-lg mx-auto flex flex-col items-center">
+              <div class="relative mb-4">
+                ${getTeamCrestSVG(t.id, 'w-20 h-20 opacity-85')}
+                <span class="absolute -bottom-1 -right-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-600 text-white shadow-sm">
+                  Eliminado
+                </span>
+              </div>
+
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-rose-50 text-rose-700 border border-rose-200 mb-3">
+                Fase Regular Concluida · Apertura 2026
+              </span>
+
+              <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-slate-900">
+                ${t.name} ya no puede clasificar a la Liguilla
+              </h2>
+
+              <p class="text-sm text-slate-600 mt-3 leading-relaxed">
+                Tras disputarse las <strong>17 jornadas</strong>, <strong>${t.short}</strong> finalizó en la <strong class="text-slate-900">posición ${t.seed}°</strong> con <strong class="text-slate-900">${t.pts} puntos</strong> (DG ${gdStr}). ${t.elimNote}
+              </p>
+
+              <div class="mt-6 flex flex-wrap items-center justify-center gap-2 text-xs font-semibold text-slate-500 bg-slate-50 px-4 py-2.5 rounded-2xl border border-slate-200/80">
+                <span>Posición Final: <strong class="text-slate-800">${t.seed}°</strong></span>
+                <span>·</span>
+                <span>Goles: <strong class="text-slate-800">${t.gf} GF / ${t.ga} GC</strong></span>
+                <span>·</span>
+                <span>Corte Top 8: <strong class="text-emerald-700">25 pts (DG +11)</strong></span>
+              </div>
+            </div>
+          </section>
+        `;
+        return;
+      }
+
+      // CASO B: EQUIPO CLASIFICADO A CUARTOS DE FINAL (1°–8°)
+      const qfInfo = TEAM_QF_INFO[t.id];
+      const opp = TEAMS[qfInfo.opponentId];
+      const highId = qfInfo.isHigherSeed ? t.id : opp.id;
+      const lowId = qfInfo.isHigherSeed ? opp.id : t.id;
+      const sMod = seriesModels[highId * 8 + lowId];
+      const serProbs = computeSeriesAdvanceProb(highId, lowId, qfSeriesState[qfInfo.slot], false);
+
+      const pAdvanceQf = qfInfo.isHigherSeed ? serProbs.pAdvHigh : serProbs.pAdvLow;
+      const pWinByAgg = qfInfo.isHigherSeed ? serProbs.pHighWinsAgg : serProbs.pLowWinsAgg;
+      const pWinByTieBreaker = qfInfo.isHigherSeed ? serProbs.pTieAgg : 0;
+      const qfExit = simResults.qfExitCounts[t.id];
+      const sfReach = simResults.sfReachCounts[t.id];
+      const finalReach = simResults.finalReachCounts[t.id];
+      const champCount = simResults.champCounts[t.id];
+      const sfExit = simResults.sfExitCounts[t.id];
+      const runnerUp = simResults.runnerUpCounts[t.id];
+      const rating = teamRatings[t.id];
+
+      // 1. Etapas del camino al título (barras progresivas)
+      const stages = [
+        { label: 'Cuartos de Final', count: NUM_SIMS, barClass: 'bg-slate-700', tag: 'Clasificado' },
+        { label: 'Semifinales', count: sfReach, barClass: 'bg-gradient-to-r from-emerald-500 to-teal-500', tag: 'Top 4' },
+        { label: 'Gran Final', count: finalReach, barClass: 'bg-gradient-to-r from-indigo-500 to-blue-600', tag: 'Finalista' },
+        { label: '🏆 Campeón Apertura 26', count: champCount, barClass: 'bg-gradient-to-r from-amber-400 to-amber-500', tag: 'Título' },
+      ];
+
+      // 2. Rivales más probables en Semifinales y Gran Final
+      const sfRivals = [];
+      const finRivals = [];
+      for (let rId = 0; rId < 8; rId++) {
+        if (rId === t.id) continue;
+        const sc = simResults.sfRivalCounts[t.id * 8 + rId];
+        if (sc > 0) sfRivals.push({ oppId: rId, count: sc });
+        const fc = simResults.finalRivalCounts[t.id * 8 + rId];
+        if (fc > 0) finRivals.push({ oppId: rId, count: fc });
+      }
+      sfRivals.sort((a, b) => b.count - a.count);
+      finRivals.sort((a, b) => b.count - a.count);
+
+      const topSfRivals = sfRivals.slice(0, 3);
+      const topFinRivals = finRivals.slice(0, 3);
+
+      container.innerHTML = `
+        <section class="animate-pop space-y-5">
+          <!-- TARJETA CABECERA DEL EQUIPO + 4 KPIs DE LIGUILLA -->
+          <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-sm">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+              <!-- Identidad del Club -->
+              <div class="flex items-center gap-4">
+                ${getTeamCrestSVG(t.id, 'w-16 h-16 sm:w-20 sm:h-20')}
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-slate-900 text-white">
+                      Sembrado #${t.seed}
+                    </span>
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700">
+                      ${t.pts} pts · DG ${gdStr} (${t.gf} GF / ${t.ga} GC)
+                    </span>
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${qfInfo.isHigherSeed ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                      ${qfInfo.isHigherSeed ? 'Cierra Vuelta en casa · Pasa con empate' : 'Abre Ida en casa · Obligado a ganar'}
+                    </span>
+                  </div>
+                  <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-slate-900 mt-1">
+                    ${t.name}
+                  </h2>
+                  <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+                    Rival en Cuartos de Final: <strong class="text-slate-900">(#${opp.seed}) ${opp.name}</strong> · ${qfInfo.code}
+                  </p>
+                </div>
+              </div>
+
+              <!-- 4 KPIs Principales -->
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 tabular-nums">
+                <div class="p-3.5 rounded-2xl bg-emerald-50/90 border border-emerald-200/90">
+                  <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Avanza a Semis</div>
+                  <div class="font-display font-extrabold text-xl sm:text-2xl text-emerald-900 mt-0.5">${fmtPct(sfReach)}</div>
+                  <div class="text-[11px] text-emerald-700/80 font-medium">Supera 4tos</div>
+                </div>
+
+                <div class="p-3.5 rounded-2xl bg-indigo-50/90 border border-indigo-200/90">
+                  <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-700">Llega a Final</div>
+                  <div class="font-display font-extrabold text-xl sm:text-2xl text-indigo-950 mt-0.5">${fmtPct(finalReach)}</div>
+                  <div class="text-[11px] text-indigo-700/80 font-medium">Disputa título</div>
+                </div>
+
+                <div class="p-3.5 rounded-2xl bg-amber-50/95 border border-amber-300/90">
+                  <div class="text-[11px] font-bold uppercase tracking-wider text-amber-800">🏆 Campeón</div>
+                  <div class="font-display font-extrabold text-xl sm:text-2xl text-amber-950 mt-0.5">${fmtPct(champCount)}</div>
+                  <div class="text-[11px] text-amber-800/80 font-medium">Apertura 2026</div>
+                </div>
+
+                <div class="p-3.5 rounded-2xl bg-slate-100/90 border border-slate-200">
+                  <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Índice Fuerza</div>
+                  <div class="font-display font-extrabold text-xl sm:text-2xl text-slate-900 mt-0.5">${rating.powerIndex}</div>
+                  <div class="text-[11px] text-slate-500 font-medium">Media liga = 100</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- GRID DE DASHBOARDS: PROBABILIDAD POR FASE Y RIVALES EN SEMIS/FINAL -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <!-- DASHBOARD 1: CAMINO AL TÍTULO Y DESENLACE MÁS PROBABLE -->
+            <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-sm flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-4">
+                  <div>
+                    <h3 class="font-display font-extrabold text-base sm:text-lg text-slate-900">
+                      📈 Probabilidad de Avance por Ronda
+                    </h3>
+                    <p class="text-xs text-slate-500">
+                      Porcentaje de simulaciones en las que ${t.short} alcanza cada instancia
+                    </p>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-xl bg-slate-100 text-[11px] font-bold text-slate-600">
+                    100,000 sims
+                  </span>
+                </div>
+
+                <!-- Barras acumuladas por ronda -->
+                <div class="space-y-3.5 tabular-nums mb-5">
+                  ${stages.map((st) => {
+                    const barW = st.count === 0 ? 0 : Math.max(4, (st.count / NUM_SIMS) * 100);
+                    return `
+                      <div>
+                        <div class="flex items-center justify-between text-xs mb-1">
+                          <span class="font-display font-extrabold text-slate-800">${st.label}</span>
+                          <span class="font-display font-extrabold text-slate-900">${fmtPct(st.count)}</span>
+                        </div>
+                        <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+                          <div class="h-full rounded-full ${st.barClass}" style="width: ${barW.toFixed(1)}%"></div>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+
+              <!-- Desglose exacto de desenlace final (suma = 100%) -->
+              <div class="pt-4 border-t border-slate-100">
+                <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">
+                  Desenlace exacto del torneo para ${t.short} (suma 100%)
+                </div>
+                <div class="grid grid-cols-4 gap-2 text-center tabular-nums">
+                  <div class="p-2 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <div class="text-[10px] font-bold text-slate-500">Elim. 4tos</div>
+                    <div class="font-display font-extrabold text-xs sm:text-sm text-slate-800 mt-0.5">${fmtPct(qfExit)}</div>
+                  </div>
+                  <div class="p-2 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <div class="text-[10px] font-bold text-slate-500">Elim. Semis</div>
+                    <div class="font-display font-extrabold text-xs sm:text-sm text-slate-800 mt-0.5">${fmtPct(sfExit)}</div>
+                  </div>
+                  <div class="p-2 rounded-xl bg-indigo-50/70 border border-indigo-200/80">
+                    <div class="text-[10px] font-bold text-indigo-700">Subcampeón</div>
+                    <div class="font-display font-extrabold text-xs sm:text-sm text-indigo-900 mt-0.5">${fmtPct(runnerUp)}</div>
+                  </div>
+                  <div class="p-2 rounded-xl bg-amber-50 border border-amber-300/80">
+                    <div class="text-[10px] font-bold text-amber-800">Campeón</div>
+                    <div class="font-display font-extrabold text-xs sm:text-sm text-amber-950 mt-0.5">${fmtPct(champCount)}</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- DASHBOARD 2: RIVALES MÁS PROBABLES EN SEMIFINALES Y GRAN FINAL -->
+            <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-sm flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-4">
+                  <div>
+                    <h3 class="font-display font-extrabold text-base sm:text-lg text-slate-900">
+                      ⚔️ Posibles Rivales en Semis y Gran Final
+                    </h3>
+                    <p class="text-xs text-slate-500">
+                      Calculado con la re-siembra oficial tras Cuartos de Final
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onclick="openBracketsView()"
+                    class="px-2.5 py-1 rounded-xl bg-amber-100 hover:bg-amber-200 text-[11px] font-bold text-amber-900 transition cursor-pointer"
+                  >
+                    Ver llaves →
+                  </button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 tabular-nums">
+                  <!-- Columna Semifinales -->
+                  <div class="space-y-2">
+                    <div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700">
+                      Si avanza a Semifinales
+                    </div>
+                    ${topSfRivals.length > 0 ? topSfRivals.map((r) => `
+                      <div
+                        onclick="selectTeam(${r.oppId})"
+                        class="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-slate-50 hover:bg-emerald-50/50 border border-slate-200/80 hover:border-emerald-300 transition cursor-pointer"
+                      >
+                        <div class="flex items-center gap-2 min-w-0">
+                          ${getTeamCrestSVG(r.oppId, 'w-7 h-7')}
+                          <div class="min-w-0">
+                            <div class="font-display font-bold text-xs text-slate-900 truncate">${TEAMS[r.oppId].short}</div>
+                            <div class="text-[10px] text-slate-400 font-semibold">Seed #${TEAMS[r.oppId].seed}</div>
+                          </div>
+                        </div>
+                        <span class="font-display font-extrabold text-xs text-emerald-800 shrink-0">${fmtPct(r.count)}</span>
+                      </div>
+                    `).join('') : '<p class="text-xs text-slate-400">Sin simulaciones en Semis</p>'}
+                  </div>
+
+                  <!-- Columna Gran Final -->
+                  <div class="space-y-2">
+                    <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-700">
+                      Si llega a la Gran Final
+                    </div>
+                    ${topFinRivals.length > 0 ? topFinRivals.map((r) => `
+                      <div
+                        onclick="selectTeam(${r.oppId})"
+                        class="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-slate-50 hover:bg-amber-50/60 border border-slate-200/80 hover:border-amber-300 transition cursor-pointer"
+                      >
+                        <div class="flex items-center gap-2 min-w-0">
+                          ${getTeamCrestSVG(r.oppId, 'w-7 h-7')}
+                          <div class="min-w-0">
+                            <div class="font-display font-bold text-xs text-slate-900 truncate">${TEAMS[r.oppId].short}</div>
+                            <div class="text-[10px] text-slate-400 font-semibold">Seed #${TEAMS[r.oppId].seed}</div>
+                          </div>
+                        </div>
+                        <span class="font-display font-extrabold text-xs text-amber-800 shrink-0">${fmtPct(r.count)}</span>
+                      </div>
+                    `).join('') : '<p class="text-xs text-slate-400">Sin simulaciones en Final</p>'}
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-4 pt-3 border-t border-slate-100 text-[11px] text-slate-500">
+                Haz clic sobre cualquier posible rival para abrir su propio dashboard.
+              </div>
+            </div>
+          </div>
+
+          <!-- RADIOGRAFÍA DE SU SERIE DE CUARTOS DE FINAL (IDA Y VUELTA) -->
+          <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <h3 class="font-display font-extrabold text-sm sm:text-base text-slate-900">
+                    🔍 Radiografía de Cuartos de Final: ${t.short} vs ${opp.short}
+                  </h3>
+                  ${serProbs.hasIda ? `
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-600 text-white tabular-nums">
+                      Ida simulada: ${TEAMS[lowId].short} ${serProbs.idaLow} - ${serProbs.idaHigh} ${TEAMS[highId].short}
+                    </span>
+                  ` : ''}
+                </div>
+                <p class="text-xs text-slate-500 mt-0.5">
+                  ${qfInfo.idaLabel} · ${qfInfo.vueltaLabel}
+                </p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  onclick="openIdaSimulatorView()"
+                  class="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer"
+                >
+                  ⚽ Editar Ida
+                </button>
+                <span class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-900 tabular-nums">
+                  Prob. de avanzar: ${(pAdvanceQf * 100).toFixed(1)}%
+                </span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 tabular-nums">
+              <div class="p-3.5 rounded-2xl ${serProbs.hasIda ? 'bg-emerald-50/70 border border-emerald-300' : 'bg-slate-50 border border-slate-200/80'}">
+                <div class="text-[11px] font-bold ${serProbs.hasIda ? 'text-emerald-800' : 'text-slate-500'}">
+                  Partido de Ida (Casa de ${TEAMS[lowId].short})
+                </div>
+                ${serProbs.hasIda ? `
+                  <div class="font-display font-extrabold text-sm text-emerald-950 mt-1">
+                    Marcador fijado: ${TEAMS[lowId].short} ${serProbs.idaLow} — ${serProbs.idaHigh} ${TEAMS[highId].short}
+                  </div>
+                  <div class="text-[11px] text-emerald-800 mt-0.5">
+                    ${getVueltaRequirementText(highId, lowId, serProbs.idaLow, serProbs.idaHigh, false)}
+                  </div>
+                ` : `
+                  <div class="font-display font-extrabold text-sm text-slate-900 mt-1">
+                    xG: ${TEAMS[lowId].short} ${sMod.idaXgLow.toFixed(2)} — ${sMod.idaXgHigh.toFixed(2)} ${TEAMS[highId].short}
+                  </div>
+                  <div class="text-[11px] text-slate-500 mt-0.5">Marcador más probable: <strong class="text-slate-800">${sMod.bestIdaScore}</strong></div>
+                `}
+              </div>
+
+              <div class="p-3.5 rounded-2xl ${serProbs.hasVue ? 'bg-indigo-50/70 border border-indigo-300' : 'bg-slate-50 border border-slate-200/80'}">
+                <div class="text-[11px] font-bold ${serProbs.hasVue ? 'text-indigo-800' : 'text-slate-500'}">Partido de Vuelta (Casa de ${TEAMS[highId].short})</div>
+                ${serProbs.hasVue ? `
+                  <div class="font-display font-extrabold text-sm text-indigo-950 mt-1">
+                    Marcador fijado: ${TEAMS[highId].short} ${serProbs.vueHigh} — ${serProbs.vueLow} ${TEAMS[lowId].short}
+                  </div>
+                  <div class="text-[11px] text-indigo-800 mt-0.5">Resultado definitivo de la Vuelta</div>
+                ` : `
+                  <div class="font-display font-extrabold text-sm text-slate-900 mt-1">
+                    xG: ${TEAMS[highId].short} ${sMod.vueXgHigh.toFixed(2)} — ${sMod.vueXgLow.toFixed(2)} ${TEAMS[lowId].short}
+                  </div>
+                  <div class="text-[11px] text-slate-500 mt-0.5">Marcador más probable: <strong class="text-slate-800">${sMod.bestVueScore}</strong></div>
+                `}
+              </div>
+
+              <div class="p-3.5 rounded-2xl bg-emerald-50/60 border border-emerald-200/80">
+                <div class="text-[11px] font-bold text-emerald-800">Vías de Clasificación para ${t.short}</div>
+                <div class="font-display font-extrabold text-sm text-emerald-950 mt-1">
+                  Ganando marcador global: ${(pWinByAgg * 100).toFixed(1)}%
+                </div>
+                <div class="text-[11px] text-emerald-800/90 mt-0.5">
+                  ${qfInfo.isHigherSeed
+                    ? `Por empate global (regla de tabla): <strong>+${(pWinByTieBreaker * 100).toFixed(1)}%</strong>`
+                    : `Empate global elimina a ${t.short} (${(serProbs.pTieAgg * 100).toFixed(1)}%)`
+                  }
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      `;
+    }
+
+    /**
+     * Renderiza una tarjeta completa de serie de Liguilla (4tos, Semis o Gran Final)
+     * con controles de marcador de Ida y Vuelta, botones de avance y Matriz de Calor Poisson.
+     */
+    function renderSeriesCardHTML(opts) {
+      const { stage, keyOrSlot, cardId, badgeText, highId, lowId, isFinal } = opts;
+      const hTeam = TEAMS[highId];
+      const lTeam = TEAMS[lowId];
+      const st = getStageSeriesState(stage, keyOrSlot);
+      const serProbs = computeSeriesAdvanceProb(highId, lowId, st, isFinal);
+      const modified = isSeriesStateModified(st);
+
+      const dispHighPct = (serProbs.pAdvHigh * 100).toFixed(1);
+      const dispLowPct = (serProbs.pAdvLow * 100).toFixed(1);
+
+      const idaLowVal = st.idaLow !== null ? String(st.idaLow) : '';
+      const idaHighVal = st.idaHigh !== null ? String(st.idaHigh) : '';
+      const vueHighVal = st.vueHigh !== null ? String(st.vueHigh) : '';
+      const vueLowVal = st.vueLow !== null ? String(st.vueLow) : '';
+
+      const keyArg = typeof keyOrSlot === 'string' ? `'${keyOrSlot}'` : keyOrSlot;
+      const activeMatrixLeg = openMatrixLegByCard[cardId] || null;
+
+      const btnStyle = (val) => {
+        if (st.override === val) {
+          return 'bg-slate-900 text-white border-slate-900 font-extrabold shadow-xs';
+        }
+        return 'bg-white hover:bg-slate-100 text-slate-600 border-slate-200 font-semibold';
+      };
+
+      // Marcador global actual si hay al menos un partido capturado
+      let aggBannerHtml = '';
+      if (serProbs.hasIda || serProbs.hasVue) {
+        const gHigh = (st.idaHigh || 0) + (st.vueHigh || 0);
+        const gLow = (st.idaLow || 0) + (st.vueLow || 0);
+        aggBannerHtml = `
+          <div class="mb-2.5 px-3 py-1.5 rounded-xl bg-slate-900 text-white flex items-center justify-between text-[11px] tabular-nums">
+            <span class="font-bold text-slate-300">${serProbs.hasIda && serProbs.hasVue ? 'Marcador Global Final:' : 'Marcador Global Parcial:'}</span>
+            <span class="font-display font-extrabold text-amber-300">${hTeam.short} ${gHigh} — ${gLow} ${lTeam.short}</span>
+          </div>
+        `;
+      }
+
+      // Matriz Poisson desplegada (Ida o Vuelta)
+      let matrixPanelHtml = '';
+      if (activeMatrixLeg === 'ida') {
+        matrixPanelHtml = `
+          <div class="mt-3">
+            ${renderPoissonHeatmapHTML(lowId, highId, {
+              selectedHomeGoals: st.idaLow,
+              selectedAwayGoals: st.idaHigh,
+              onCellClickExpr: `applyScoreFromMatrix('${stage}', ${keyArg}, 'ida', {GH}, {GA})`,
+            })}
+          </div>
+        `;
+      } else if (activeMatrixLeg === 'vuelta') {
+        matrixPanelHtml = `
+          <div class="mt-3">
+            ${renderPoissonHeatmapHTML(highId, lowId, {
+              selectedHomeGoals: st.vueHigh,
+              selectedAwayGoals: st.vueLow,
+              onCellClickExpr: `applyScoreFromMatrix('${stage}', ${keyArg}, 'vuelta', {GH}, {GA})`,
+            })}
+          </div>
+        `;
+      }
+
+      return `
+        <div class="rounded-2xl p-4 border transition ${
+          modified
+            ? isFinal
+              ? 'bg-amber-50/45 border-amber-300 shadow-xs'
+              : 'bg-emerald-50/35 border-emerald-300 shadow-xs'
+            : 'bg-slate-50/70 border-slate-200/90'
+        }">
+          <!-- Encabezado de la Serie -->
+          <div class="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-extrabold uppercase tracking-wider mb-3">
+            <div class="flex items-center gap-1.5">
+              <span class="px-2 py-0.5 rounded-md ${isFinal ? 'bg-amber-500 text-slate-950' : 'bg-slate-900 text-white'}">${badgeText}</span>
+              ${modified ? `
+                <button
+                  type="button"
+                  onclick="clearSeriesState('${stage}', ${keyArg})"
+                  class="px-2 py-0.5 rounded-md bg-rose-100 hover:bg-rose-200 text-rose-800 cursor-pointer transition"
+                >
+                  ✕ Limpiar serie
+                </button>
+              ` : ''}
+            </div>
+            <span class="text-slate-500 tabular-nums">
+              ${isFinal
+                ? `Empate global: ${(serProbs.pTieAgg * 100).toFixed(1)}% (Penales)`
+                : `Empate global: ${(serProbs.pTieAgg * 100).toFixed(1)}% (pasa ${hTeam.abbr})`
+              }
+            </span>
+          </div>
+
+          <!-- Cabecera de los dos equipos y su probabilidad actualizada -->
+          <div class="flex items-center justify-between gap-3 mb-3 tabular-nums">
+            <div onclick="selectTeamAndScroll(${hTeam.id})" class="flex items-center gap-2.5 min-w-0 cursor-pointer hover:opacity-85">
+              ${getTeamCrestSVG(hTeam.id, 'w-10 h-10')}
+              <div class="min-w-0">
+                <div class="flex items-center gap-1">
+                  <span class="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">#${hTeam.seed}</span>
+                  <span class="font-display font-extrabold text-sm text-slate-900 truncate">${hTeam.short}</span>
+                </div>
+                <div class="text-xs font-extrabold text-emerald-700">${dispHighPct}% ${isFinal ? 'campeón' : 'avanza'}</div>
+              </div>
+            </div>
+
+            <span class="px-2 py-0.5 rounded-full bg-slate-200/80 text-[10px] font-extrabold text-slate-500">VS</span>
+
+            <div onclick="selectTeamAndScroll(${lTeam.id})" class="flex items-center justify-end gap-2.5 min-w-0 text-right cursor-pointer hover:opacity-85">
+              <div class="min-w-0">
+                <div class="flex items-center justify-end gap-1">
+                  <span class="font-display font-extrabold text-sm text-slate-900 truncate">${lTeam.short}</span>
+                  <span class="px-1.5 py-0.2 rounded bg-slate-200 text-slate-700 text-[10px] font-extrabold">#${lTeam.seed}</span>
+                </div>
+                <div class="text-xs font-extrabold text-slate-700">${dispLowPct}% ${isFinal ? 'campeón' : 'avanza'}</div>
+              </div>
+              ${getTeamCrestSVG(lTeam.id, 'w-10 h-10')}
+            </div>
+          </div>
+
+          ${aggBannerHtml}
+
+          <!-- CAPTURA DE MARCADORES: PARTIDO DE IDA Y PARTIDO DE VUELTA -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-3">
+            <!-- PARTIDO DE IDA (Casa de Sembrado Bajo) -->
+            <div class="rounded-xl p-2.5 bg-white border ${serProbs.hasIda ? 'border-emerald-300 ring-1 ring-emerald-200/70' : 'border-slate-200/90'}">
+              <div class="flex items-center justify-between gap-1 mb-2">
+                <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800">⚽ Ida (Casa ${lTeam.abbr})</span>
+                ${serProbs.hasIda ? `
+                  <button type="button" onclick="clearLegScore('${stage}', ${keyArg}, 'ida')" class="text-[10px] font-bold text-rose-600 hover:underline cursor-pointer">✕</button>
+                ` : '<span class="text-[9px] text-slate-400">Auto</span>'}
+              </div>
+              <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-1 tabular-nums">
+                <div class="flex flex-col items-center">
+                  <span class="text-[10px] font-bold text-slate-700 truncate max-w-full mb-1">${lTeam.short}</span>
+                  <div class="flex items-center gap-0.5">
+                    <button type="button" onclick="stepSeriesGoal('${stage}', ${keyArg}, 'idaLow', -1)" class="w-6 h-7 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs flex items-center justify-center cursor-pointer">−</button>
+                    <input type="number" min="0" max="15" inputmode="numeric" placeholder="–" value="${idaLowVal}" onchange="setSeriesGoalInput('${stage}', ${keyArg}, 'idaLow', this.value)" class="w-9 h-7 text-center font-display font-extrabold text-sm rounded-md border ${serProbs.hasIda ? 'border-emerald-400 bg-emerald-50/50 text-slate-900' : 'border-slate-200 bg-slate-50 text-slate-800'} focus:outline-none focus:border-emerald-500" />
+                    <button type="button" onclick="stepSeriesGoal('${stage}', ${keyArg}, 'idaLow', 1)" class="w-6 h-7 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs flex items-center justify-center cursor-pointer">+</button>
+                  </div>
+                </div>
+                <span class="font-display font-extrabold text-xs text-slate-400 pt-3">:</span>
+                <div class="flex flex-col items-center">
+                  <span class="text-[10px] font-bold text-slate-700 truncate max-w-full mb-1">${hTeam.short}</span>
+                  <div class="flex items-center gap-0.5">
+                    <button type="button" onclick="stepSeriesGoal('${stage}', ${keyArg}, 'idaHigh', -1)" class="w-6 h-7 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs flex items-center justify-center cursor-pointer">−</button>
+                    <input type="number" min="0" max="15" inputmode="numeric" placeholder="–" value="${idaHighVal}" onchange="setSeriesGoalInput('${stage}', ${keyArg}, 'idaHigh', this.value)" class="w-9 h-7 text-center font-display font-extrabold text-sm rounded-md border ${serProbs.hasIda ? 'border-emerald-400 bg-emerald-50/50 text-slate-900' : 'border-slate-200 bg-slate-50 text-slate-800'} focus:outline-none focus:border-emerald-500" />
+                    <button type="button" onclick="stepSeriesGoal('${stage}', ${keyArg}, 'idaHigh', 1)" class="w-6 h-7 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs flex items-center justify-center cursor-pointer">+</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- PARTIDO DE VUELTA (Casa de Sembrado Alto) -->
+            <div class="rounded-xl p-2.5 bg-white border ${serProbs.hasVue ? 'border-indigo-300 ring-1 ring-indigo-200/70' : 'border-slate-200/90'}">
+              <div class="flex items-center justify-between gap-1 mb-2">
+                <span class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-800">🏟️ Vuelta (Casa ${hTeam.abbr})</span>
+                ${serProbs.hasVue ? `
+                  <button type="button" onclick="clearLegScore('${stage}', ${keyArg}, 'vuelta')" class="text-[10px] font-bold text-rose-600 hover:underline cursor-pointer">✕</button>
+                ` : '<span class="text-[9px] text-slate-400">Auto</span>'}
+              </div>
+              <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-1 tabular-nums">
+                <div class="flex flex-col items-center">
+                  <span class="text-[10px] font-bold text-slate-700 truncate max-w-full mb-1">${hTeam.short}</span>
+                  <div class="flex items-center gap-0.5">
+                    <button type="button" onclick="stepSeriesGoal('${stage}', ${keyArg}, 'vueHigh', -1)" class="w-6 h-7 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs flex items-center justify-center cursor-pointer">−</button>
+                    <input type="number" min="0" max="15" inputmode="numeric" placeholder="–" value="${vueHighVal}" onchange="setSeriesGoalInput('${stage}', ${keyArg}, 'vueHigh', this.value)" class="w-9 h-7 text-center font-display font-extrabold text-sm rounded-md border ${serProbs.hasVue ? 'border-indigo-400 bg-indigo-50/50 text-slate-900' : 'border-slate-200 bg-slate-50 text-slate-800'} focus:outline-none focus:border-indigo-500" />
+                    <button type="button" onclick="stepSeriesGoal('${stage}', ${keyArg}, 'vueHigh', 1)" class="w-6 h-7 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs flex items-center justify-center cursor-pointer">+</button>
+                  </div>
+                </div>
+                <span class="font-display font-extrabold text-xs text-slate-400 pt-3">:</span>
+                <div class="flex flex-col items-center">
+                  <span class="text-[10px] font-bold text-slate-700 truncate max-w-full mb-1">${lTeam.short}</span>
+                  <div class="flex items-center gap-0.5">
+                    <button type="button" onclick="stepSeriesGoal('${stage}', ${keyArg}, 'vueLow', -1)" class="w-6 h-7 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs flex items-center justify-center cursor-pointer">−</button>
+                    <input type="number" min="0" max="15" inputmode="numeric" placeholder="–" value="${vueLowVal}" onchange="setSeriesGoalInput('${stage}', ${keyArg}, 'vueLow', this.value)" class="w-9 h-7 text-center font-display font-extrabold text-sm rounded-md border ${serProbs.hasVue ? 'border-indigo-400 bg-indigo-50/50 text-slate-900' : 'border-slate-200 bg-slate-50 text-slate-800'} focus:outline-none focus:border-indigo-500" />
+                    <button type="button" onclick="stepSeriesGoal('${stage}', ${keyArg}, 'vueLow', 1)" class="w-6 h-7 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs flex items-center justify-center cursor-pointer">+</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          ${serProbs.hasIda && !serProbs.hasVue ? `
+            <div class="mb-2.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] font-medium text-emerald-950 leading-snug">
+              📌 <strong>Para la Vuelta:</strong> ${getVueltaRequirementText(highId, lowId, serProbs.idaLow, serProbs.idaHigh, isFinal)}
+            </div>
+          ` : ''}
+
+          <!-- Botones de resolución directa + Botones de Matriz Poisson (Ida / Vuelta) -->
+          <div class="grid grid-cols-3 gap-1.5 text-[11px] mb-2">
+            <button type="button" onclick="setSeriesOverride('${stage}', ${keyArg}, null)" class="py-1.5 px-2 rounded-xl border transition cursor-pointer ${btnStyle(null)}">
+              Modelo Poisson
+            </button>
+            <button type="button" onclick="setSeriesOverride('${stage}', ${keyArg}, 'HIGH')" class="py-1.5 px-2 rounded-xl border transition cursor-pointer ${btnStyle('HIGH')}">
+              ${isFinal ? `🏆 ${hTeam.short}` : `Pasa ${hTeam.short}`}
+            </button>
+            <button type="button" onclick="setSeriesOverride('${stage}', ${keyArg}, 'LOW')" class="py-1.5 px-2 rounded-xl border transition cursor-pointer ${btnStyle('LOW')}">
+              ${isFinal ? `🏆 ${lTeam.short}` : `Pasa ${lTeam.short}`}
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+            <button
+              type="button"
+              onclick="toggleCardPoissonMatrix('${cardId}', 'ida')"
+              class="py-1.5 px-2.5 rounded-xl border font-bold transition cursor-pointer flex items-center justify-center gap-1 ${
+                activeMatrixLeg === 'ida'
+                  ? 'bg-emerald-700 text-white border-emerald-700'
+                  : 'bg-white hover:bg-emerald-50 text-emerald-800 border-emerald-200'
+              }"
+            >
+              <span>📊 Matriz Poisson Ida</span>
+              <span>${activeMatrixLeg === 'ida' ? '▲' : '▼'}</span>
+            </button>
+            <button
+              type="button"
+              onclick="toggleCardPoissonMatrix('${cardId}', 'vuelta')"
+              class="py-1.5 px-2.5 rounded-xl border font-bold transition cursor-pointer flex items-center justify-center gap-1 ${
+                activeMatrixLeg === 'vuelta'
+                  ? 'bg-indigo-700 text-white border-indigo-700'
+                  : 'bg-white hover:bg-indigo-50 text-indigo-800 border-indigo-200'
+              }"
+            >
+              <span>📊 Matriz Poisson Vuelta</span>
+              <span>${activeMatrixLeg === 'vuelta' ? '▲' : '▼'}</span>
+            </button>
+          </div>
+
+          ${matrixPanelHtml}
+        </div>
+      `;
+    }
+
+    /**
+     * Obtiene las series más probables / activas para Semifinales (slot 0 y 1) y Gran Final
+     */
+    function getProjectedSemisAndFinal() {
+      const semis = [0, 1].map((slot) => {
+        const baseOffset = slot * 8 * 8;
+        let bestPair = { highId: slot === 0 ? 0 : 1, lowId: slot === 0 ? 3 : 2, count: 0 };
+        for (let p = 0; p < 8 * 8; p++) {
+          const c = simResults.sfSlotMatchupCounts[baseOffset + p];
+          if (c > bestPair.count) {
+            bestPair = { highId: Math.floor(p / 8), lowId: p % 8, count: c };
+          }
+        }
+        return bestPair;
+      });
+
+      let bestFinal = { highId: 0, lowId: 2, count: 0 };
+      for (let p = 0; p < 8 * 8; p++) {
+        const c = simResults.finalMatchupCounts[p];
+        if (c > bestFinal.count) {
+          bestFinal = { highId: Math.floor(p / 8), lowId: p % 8, count: c };
+        }
+      }
+
+      return { semis, bestFinal };
+    }
+
+    /**
+     * Renderiza el Simulador Completo de Liguilla (Cuartos, Semifinales, Final y Explorador Poisson)
+     */
+    function renderQuarterFinalSimulator() {
+      const qfGrid = document.getElementById('qf-matches-grid');
+      const sfGrid = document.getElementById('sf-matches-grid');
+      const finalGrid = document.getElementById('final-match-grid');
+      const pill = document.getElementById('override-counter-pill');
+      const btnTab = document.getElementById('btn-reset-overrides-tab');
+      const btnTop = document.getElementById('btn-reset-overrides-top');
+
+      const qfModCount = qfSeriesState.filter(isSeriesStateModified).length;
+      const sfModCount = Object.values(sfSeriesMap).filter(isSeriesStateModified).length;
+      const finModCount = Object.values(finalSeriesMap).filter(isSeriesStateModified).length;
+      const totalModified = qfModCount + sfModCount + finModCount;
+
+      if (totalModified > 0) {
+        pill.textContent = `${totalModified} ${totalModified === 1 ? 'serie modificada' : 'series modificadas'}`;
+        pill.classList.remove('hidden');
+        btnTab.classList.remove('hidden');
+        btnTop.classList.remove('hidden');
+        btnTop.classList.add('inline-flex');
+      } else {
+        pill.classList.add('hidden');
+        btnTab.classList.add('hidden');
+        btnTop.classList.add('hidden');
+        btnTop.classList.remove('inline-flex');
+      }
+
+      // 1. Cuartos de Final
+      qfGrid.innerHTML = QF_SERIES.map((s) =>
+        renderSeriesCardHTML({
+          stage: 'qf',
+          keyOrSlot: s.slot,
+          cardId: `qf_${s.slot}`,
+          badgeText: s.code,
+          highId: s.high,
+          lowId: s.low,
+          isFinal: false,
+        })
+      ).join('');
+
+      // 2. Semifinales (con Re-siembra Oficial)
+      const { semis, bestFinal } = getProjectedSemisAndFinal();
+      sfGrid.innerHTML = semis
+        .map((sf, idx) => {
+          const pairKey = `${sf.highId}_${sf.lowId}`;
+          const label = idx === 0
+            ? `SEMIFINAL 1 (1° vs 4° vivo · ${fmtPct(sf.count)})`
+            : `SEMIFINAL 2 (2° vs 3° vivo · ${fmtPct(sf.count)})`;
+          return renderSeriesCardHTML({
+            stage: 'sf',
+            keyOrSlot: pairKey,
+            cardId: `sf_${idx}`,
+            badgeText: label,
+            highId: sf.highId,
+            lowId: sf.lowId,
+            isFinal: false,
+          });
+        })
+        .join('');
+
+      // 3. Gran Final
+      const finalKey = `${bestFinal.highId}_${bestFinal.lowId}`;
+      finalGrid.innerHTML = renderSeriesCardHTML({
+        stage: 'final',
+        keyOrSlot: finalKey,
+        cardId: 'final_0',
+        badgeText: `🏆 GRAN FINAL PROYECTADA (${fmtPct(bestFinal.count)} de simulaciones)`,
+        highId: bestFinal.highId,
+        lowId: bestFinal.lowId,
+        isFinal: true,
+      });
+
+      // 4. Explorador Poisson de Cualquier Cruce Posible
+      renderPoissonExplorer();
+    }
+
+    /**
+     * Renderiza el Explorador Interactivo de Matriz Poisson para cualquier par de los 8 equipos
+     */
+    function renderPoissonExplorer() {
+      const controls = document.getElementById('poisson-explorer-controls');
+      const body = document.getElementById('poisson-explorer-body');
+      if (!controls || !body) return;
+
+      if (explorerHighId === explorerLowId) {
+        explorerLowId = explorerHighId === 0 ? 1 : 0;
+      }
+
+      const teamOptions = (selectedId) =>
+        TEAMS.slice(0, 8)
+          .map(
+            (t) =>
+              `<option value="${t.id}" ${t.id === selectedId ? 'selected' : ''}>#${t.seed} ${t.short} (${t.pts} pts)</option>`
+          )
+          .join('');
+
+      controls.innerHTML = `
+        <div class="flex items-center gap-1.5 text-xs">
+          <label class="font-bold text-slate-600">Mejor sembrado:</label>
+          <select
+            onchange="setExplorerTeams(Number(this.value), explorerLowId)"
+            class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 font-bold text-slate-800 focus:outline-none focus:border-emerald-500 cursor-pointer"
+          >
+            ${teamOptions(explorerHighId)}
+          </select>
+        </div>
+        <span class="text-xs font-extrabold text-slate-400">VS</span>
+        <div class="flex items-center gap-1.5 text-xs">
+          <label class="font-bold text-slate-600">Rival:</label>
+          <select
+            onchange="setExplorerTeams(explorerHighId, Number(this.value))"
+            class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 font-bold text-slate-800 focus:outline-none focus:border-emerald-500 cursor-pointer"
+          >
+            ${teamOptions(explorerLowId)}
+          </select>
+        </div>
+      `;
+
+      const high = Math.min(explorerHighId, explorerLowId);
+      const low = Math.max(explorerHighId, explorerLowId);
+
+      body.innerHTML = `
+        <div>
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-800 mb-1.5">
+            Partido de Ida · Estadio de ${TEAMS[low].short}
+          </div>
+          ${renderPoissonHeatmapHTML(low, high)}
+        </div>
+        <div>
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-800 mb-1.5">
+            Partido de Vuelta · Estadio de ${TEAMS[high].short}
+          </div>
+          ${renderPoissonHeatmapHTML(high, low)}
+        </div>
+      `;
+    }
+
+    /**
+     * Renderiza la pestaña de Llaves Completas (4tos -> Semis con Re-siembra -> Final -> Campeón)
+     */
+    function renderBracketsTab() {
+      const statusBadge = document.getElementById('brackets-status-badge');
+      const quickStrip = document.getElementById('quick-qf-strip');
+      const qfGrid = document.getElementById('liguilla-qf-brackets');
+      const sfFinalGrid = document.getElementById('liguilla-sf-final-brackets');
+      const champBanner = document.getElementById('champion-prediction-banner');
+      const tbody = document.getElementById('liguilla-table-body');
+      const quickResetBtn = document.getElementById('btn-reset-quick-qf');
+
+      const qfModCount = qfSeriesState.filter(isSeriesStateModified).length;
+      const sfModCount = Object.values(sfSeriesMap).filter(isSeriesStateModified).length;
+      const finModCount = Object.values(finalSeriesMap).filter(isSeriesStateModified).length;
+      const totalMod = qfModCount + sfModCount + finModCount;
+
+      if (totalMod > 0) {
+        statusBadge.textContent = `${totalMod} ${totalMod === 1 ? 'serie simulada' : 'series simuladas'} · 100,000 sims`;
+        statusBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300';
+        quickResetBtn.classList.remove('hidden');
+      } else {
+        statusBadge.textContent = 'Liguilla en modo estadístico · 100,000 sims';
+        statusBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+        quickResetBtn.classList.add('hidden');
+      }
+
+      // 1. Tira rápida para fijar ganadores de 4tos
+      quickStrip.innerHTML = QF_SERIES.map((s) => {
+        const hTeam = TEAMS[s.high];
+        const lTeam = TEAMS[s.low];
+        const st = qfSeriesState[s.slot];
+        const ov = st.override;
+
+        const qBtn = (val, label) => `
+          <button
+            type="button"
+            onclick="setSeriesOverride('qf', ${s.slot}, ${val === null ? 'null' : `'${val}'`})"
+            class="px-2 py-1 rounded-lg text-[10px] font-extrabold border transition cursor-pointer ${
+              ov === val
+                ? 'bg-slate-900 text-white border-slate-900'
+                : 'bg-white hover:bg-slate-100 text-slate-600 border-slate-200'
+            }"
+          >${label}</button>
+        `;
+
+        return `
+          <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border ${isSeriesStateModified(st) ? 'bg-amber-50/70 border-amber-300' : 'bg-white border-slate-200/90'}">
+            <div class="text-[11px] font-bold text-slate-800 truncate">
+              #${hTeam.seed} ${hTeam.abbr} vs #${lTeam.seed} ${lTeam.abbr}
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              ${qBtn(null, 'Auto')}
+              ${qBtn('HIGH', hTeam.abbr)}
+              ${qBtn('LOW', lTeam.abbr)}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 2. Las 4 Llaves Confirmadas de Cuartos de Final
+      qfGrid.innerHTML = QF_SERIES.map((s) => {
+        const hTeam = TEAMS[s.high];
+        const lTeam = TEAMS[s.low];
+        const sMod = seriesModels[s.high * 8 + s.low];
+        const st = qfSeriesState[s.slot];
+        const serProbs = computeSeriesAdvanceProb(s.high, s.low, st, false);
+
+        const pHighAdv = serProbs.pAdvHigh * 100;
+        const pLowAdv = 100 - pHighAdv;
+
+        return `
+          <div class="rounded-2xl p-4 bg-gradient-to-b from-slate-50 to-white border ${isSeriesStateModified(st) ? 'border-emerald-300' : 'border-slate-200/90'} shadow-xs flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-1 mb-3">
+                <span class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-display font-extrabold text-[11px] tracking-wide">
+                  ${s.code}
+                </span>
+                <span class="px-2 py-0.5 rounded-md ${isSeriesStateModified(st) ? 'bg-emerald-600 text-white' : 'bg-emerald-100 text-emerald-800'} text-[10px] font-extrabold tabular-nums">
+                  ${st.override !== null ? 'Fijado' : serProbs.hasIda && serProbs.hasVue ? 'Ida+Vuelta' : serProbs.hasIda ? `Ida ${st.idaLow}-${st.idaHigh}` : 'Ida / Vuelta'}
+                </span>
+              </div>
+
+              <div class="space-y-2 tabular-nums">
+                <div
+                  onclick="selectTeamAndScroll(${hTeam.id})"
+                  class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border ${pHighAdv >= 50 ? 'border-emerald-300' : 'border-slate-200'} hover:border-emerald-400 cursor-pointer transition"
+                >
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="w-5 h-5 rounded-md bg-emerald-600 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0">
+                      ${hTeam.seed}°
+                    </span>
+                    ${getTeamCrestSVG(hTeam.id, 'w-8 h-8')}
+                    <div class="min-w-0">
+                      <div class="font-display font-extrabold text-xs sm:text-sm text-slate-900 truncate">${hTeam.short}</div>
+                      <div class="text-[10px] font-semibold text-emerald-700">Cierra en casa</div>
+                    </div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <div class="font-display font-extrabold text-xs text-emerald-700">${pHighAdv.toFixed(1)}%</div>
+                    <div class="text-[9px] text-slate-400 font-semibold">avanza</div>
+                  </div>
+                </div>
+
+                <div class="flex items-center justify-center">
+                  <span class="px-2 py-0.5 rounded-full bg-slate-100 text-[10px] font-extrabold text-slate-400">VS</span>
+                </div>
+
+                <div
+                  onclick="selectTeamAndScroll(${lTeam.id})"
+                  class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border ${pLowAdv > 50 ? 'border-emerald-300' : 'border-slate-200'} hover:border-slate-400 cursor-pointer transition"
+                >
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="w-5 h-5 rounded-md bg-slate-200 text-slate-700 text-[10px] font-extrabold flex items-center justify-center shrink-0">
+                      ${lTeam.seed}°
+                    </span>
+                    ${getTeamCrestSVG(lTeam.id, 'w-8 h-8')}
+                    <div class="min-w-0">
+                      <div class="font-display font-extrabold text-xs sm:text-sm text-slate-900 truncate">${lTeam.short}</div>
+                      <div class="text-[10px] font-semibold text-slate-500">Abre Ida</div>
+                    </div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <div class="font-display font-extrabold text-xs text-slate-700">${pLowAdv.toFixed(1)}%</div>
+                    <div class="text-[9px] text-slate-400 font-semibold">avanza</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-3 pt-2.5 border-t border-slate-100 text-[10px] text-slate-500">
+              ${serProbs.hasIda
+                ? `Ida: <strong>${lTeam.short} ${st.idaLow}-${st.idaHigh} ${hTeam.short}</strong>${serProbs.hasVue ? ` · Vuelta: <strong>${hTeam.short} ${st.vueHigh}-${st.vueLow} ${lTeam.short}</strong>` : ''}`
+                : `xG Global: <strong>${hTeam.short} ${(sMod.idaXgHigh + sMod.vueXgHigh).toFixed(2)}</strong> — <strong>${(sMod.idaXgLow + sMod.vueXgLow).toFixed(2)} ${lTeam.short}</strong>`
+              }
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 3. Semifinales (con Re-siembra: 1° vivo vs 4° vivo y 2° vivo vs 3° vivo) y Gran Final
+      const sfConfigs = [
+        { slot: 0, title: 'SEMIFINAL 1 · 1° vivo vs 4° vivo' },
+        { slot: 1, title: 'SEMIFINAL 2 · 2° vivo vs 3° vivo' },
+      ];
+
+      const sfCardsHtml = sfConfigs.map((cfg) => {
+        const baseOffset = cfg.slot * 8 * 8;
+        const pairs = [];
+        for (let p = 0; p < 8 * 8; p++) {
+          const c = simResults.sfSlotMatchupCounts[baseOffset + p];
+          if (c > 0) {
+            pairs.push({
+              highId: Math.floor(p / 8),
+              lowId: p % 8,
+              count: c,
+            });
+          }
+        }
+        pairs.sort((a, b) => b.count - a.count);
+
+        const mainSf = pairs[0];
+        const altSfs = pairs.slice(1, 5);
+        const sfKey = `${mainSf.highId}_${mainSf.lowId}`;
+        const sfProbs = computeSeriesAdvanceProb(mainSf.highId, mainSf.lowId, sfSeriesMap[sfKey], false);
+        const pHighAdv = sfProbs.pAdvHigh * 100;
+        const pLowAdv = 100 - pHighAdv;
+
+        return `
+          <div class="rounded-2xl p-4 bg-gradient-to-b from-indigo-50/50 to-white border border-indigo-200/80 shadow-xs flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-1 mb-3">
+                <span class="px-2.5 py-1 rounded-lg bg-indigo-900 text-white font-display font-extrabold text-[11px] tracking-wide">
+                  ${cfg.title}
+                </span>
+                <span class="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800 text-[11px] font-extrabold tabular-nums">
+                  ${fmtPct(mainSf.count)}
+                </span>
+              </div>
+
+              <div class="space-y-2 tabular-nums">
+                <div
+                  onclick="selectTeamAndScroll(${mainSf.highId})"
+                  class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-indigo-200 hover:border-indigo-400 cursor-pointer transition"
+                >
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="w-5 h-5 rounded-md bg-indigo-600 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0">
+                      ${TEAMS[mainSf.highId].seed}°
+                    </span>
+                    ${getTeamCrestSVG(mainSf.highId, 'w-8 h-8')}
+                    <div class="min-w-0">
+                      <div class="font-display font-extrabold text-xs sm:text-sm text-slate-900 truncate">${TEAMS[mainSf.highId].short}</div>
+                      <div class="text-[10px] font-semibold text-indigo-700">Cierra casa · Empate pasa</div>
+                    </div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <div class="font-display font-extrabold text-xs text-emerald-700">${pHighAdv.toFixed(1)}%</div>
+                    <div class="text-[9px] text-slate-400 font-semibold">a la Final</div>
+                  </div>
+                </div>
+
+                <div class="flex items-center justify-center">
+                  <span class="px-2 py-0.5 rounded-full bg-slate-100 text-[10px] font-extrabold text-slate-400">VS</span>
+                </div>
+
+                <div
+                  onclick="selectTeamAndScroll(${mainSf.lowId})"
+                  class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-slate-200 hover:border-slate-400 cursor-pointer transition"
+                >
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="w-5 h-5 rounded-md bg-slate-200 text-slate-700 text-[10px] font-extrabold flex items-center justify-center shrink-0">
+                      ${TEAMS[mainSf.lowId].seed}°
+                    </span>
+                    ${getTeamCrestSVG(mainSf.lowId, 'w-8 h-8')}
+                    <div class="min-w-0">
+                      <div class="font-display font-extrabold text-xs sm:text-sm text-slate-900 truncate">${TEAMS[mainSf.lowId].short}</div>
+                      <div class="text-[10px] font-semibold text-slate-500">Abre Ida</div>
+                    </div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <div class="font-display font-extrabold text-xs text-slate-700">${pLowAdv.toFixed(1)}%</div>
+                    <div class="text-[9px] text-slate-400 font-semibold">a la Final</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            ${altSfs.length > 0 ? `
+              <div class="mt-3.5 pt-2.5 border-t border-slate-100 space-y-1">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Otras Semifinales posibles</div>
+                ${altSfs.map((ap) => `
+                  <div class="flex items-center justify-between text-[11px] text-slate-600 tabular-nums">
+                    <span class="truncate font-medium">#${TEAMS[ap.highId].seed} ${TEAMS[ap.highId].short} vs #${TEAMS[ap.lowId].seed} ${TEAMS[ap.lowId].short}</span>
+                    <span class="font-bold text-slate-800 ml-2 shrink-0">${fmtPct(ap.count)}</span>
+                  </div>
+                `).join('')}
+              </div>
+            ` : `
+              <div class="mt-3.5 pt-2.5 border-t border-slate-100 text-[11px] font-semibold text-indigo-700">
+                ✓ Semifinal definida al 100%
+              </div>
+            `}
+          </div>
+        `;
+      }).join('');
+
+      // Gran Final más probable y Top 5 Finales
+      const finalPairs = [];
+      for (let p = 0; p < 8 * 8; p++) {
+        const c = simResults.finalMatchupCounts[p];
+        if (c > 0) {
+          finalPairs.push({
+            highId: Math.floor(p / 8),
+            lowId: p % 8,
+            count: c,
+          });
+        }
+      }
+      finalPairs.sort((a, b) => b.count - a.count);
+      const topFinals = finalPairs.slice(0, 5);
+      const mainFinal = topFinals[0];
+
+      const finalCardHtml = `
+        <div class="rounded-2xl p-4 bg-gradient-to-b from-amber-50/70 to-white border border-amber-300/90 shadow-xs flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-1 mb-3">
+              <span class="px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 font-display font-extrabold text-[11px] tracking-wide">
+                🏆 GRAN FINAL MÁS PROBABLE
+              </span>
+              <span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 text-[11px] font-extrabold tabular-nums">
+                ${fmtPct(mainFinal.count)}
+              </span>
+            </div>
+
+            <div class="p-3 rounded-xl bg-white border border-amber-200 flex items-center justify-between gap-2 mb-3 tabular-nums">
+              <div onclick="selectTeamAndScroll(${mainFinal.highId})" class="flex items-center gap-2 min-w-0 cursor-pointer hover:opacity-80">
+                ${getTeamCrestSVG(mainFinal.highId, 'w-9 h-9')}
+                <div class="min-w-0">
+                  <div class="font-display font-extrabold text-xs sm:text-sm text-slate-900 truncate">${TEAMS[mainFinal.highId].short}</div>
+                  <div class="text-[10px] font-semibold text-amber-700">#${TEAMS[mainFinal.highId].seed} · Cierra Vuelta</div>
+                </div>
+              </div>
+              <span class="px-2 py-0.5 rounded-full bg-amber-100 text-[10px] font-extrabold text-amber-900">VS</span>
+              <div onclick="selectTeamAndScroll(${mainFinal.lowId})" class="flex items-center justify-end gap-2 min-w-0 text-right cursor-pointer hover:opacity-80">
+                <div class="min-w-0">
+                  <div class="font-display font-extrabold text-xs sm:text-sm text-slate-900 truncate">${TEAMS[mainFinal.lowId].short}</div>
+                  <div class="text-[10px] font-semibold text-slate-500">#${TEAMS[mainFinal.lowId].seed} · Abre Ida</div>
+                </div>
+                ${getTeamCrestSVG(mainFinal.lowId, 'w-9 h-9')}
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Top 5 Finales en 100,000 simulaciones</div>
+              ${topFinals.map((fp, i) => `
+                <div class="flex items-center justify-between text-[11px] px-2 py-1 rounded-lg ${i === 0 ? 'bg-amber-50 font-bold text-slate-900' : 'text-slate-600'} tabular-nums">
+                  <span class="truncate">${i + 1}. #${TEAMS[fp.highId].seed} ${TEAMS[fp.highId].short} vs #${TEAMS[fp.lowId].seed} ${TEAMS[fp.lowId].short}</span>
+                  <span class="font-extrabold text-slate-800 ml-2 shrink-0">${fmtPct(fp.count)}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="mt-3 pt-2 border-t border-amber-100 text-[10px] text-slate-500">
+            Ida 10 Dic · Vuelta 13 Dic (o 24 y 27 Dic si avanza Toluca).
+          </div>
+        </div>
+      `;
+
+      sfFinalGrid.innerHTML = sfCardsHtml + finalCardHtml;
+
+      // 4. Tabla de Probabilidades de los 8 Clasificados + Banner Predicción del Campeón
+      const contenders = TEAMS.slice(0, 8).map((t) => ({
+        team: t,
+        sfReach: simResults.sfReachCounts[t.id],
+        finalReach: simResults.finalReachCounts[t.id],
+        qfExit: simResults.qfExitCounts[t.id],
+        sfExit: simResults.sfExitCounts[t.id],
+        runnerUp: simResults.runnerUpCounts[t.id],
+        champ: simResults.champCounts[t.id],
+      })).sort((a, b) => {
+        if (b.champ !== a.champ) return b.champ - a.champ;
+        if (b.finalReach !== a.finalReach) return b.finalReach - a.finalReach;
+        return b.sfReach - a.sfReach;
+      });
+
+      const fav1 = contenders[0];
+      const fav2 = contenders[1];
+      const fav3 = contenders[2];
+
+      champBanner.innerHTML = `
+        <div class="rounded-2xl p-4 sm:p-5 bg-gradient-to-r from-amber-50 via-yellow-50/80 to-emerald-50/70 border border-amber-200/90 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div class="flex items-center gap-3.5">
+            ${getTeamCrestSVG(fav1.team.id, 'w-14 h-14 sm:w-16 sm:h-16')}
+            <div>
+              <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-amber-200/80 text-amber-950">
+                🏆 Candidato #1 al Título · Apertura 2026
+              </div>
+              <h4 class="font-display font-extrabold text-lg sm:text-xl text-slate-900 mt-1">
+                ${fav1.team.name} <span class="text-amber-700">(${fmtPct(fav1.champ)} prob. de ser Campeón)</span>
+              </h4>
+              <p class="text-xs text-slate-600 mt-0.5">
+                Supera Cuartos en el <strong class="text-slate-800">${fmtPct(fav1.sfReach)}</strong> y alcanza la Gran Final en el <strong class="text-slate-800">${fmtPct(fav1.finalReach)}</strong> de las simulaciones, respaldado por su índice de fuerza (${teamRatings[fav1.team.id].powerIndex}) y ventaja de localía/desempate.
+              </p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0 tabular-nums">
+            <div onclick="selectTeamAndScroll(${fav2.team.id})" class="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/90 border border-slate-200/90 hover:border-amber-300 cursor-pointer transition">
+              ${getTeamCrestSVG(fav2.team.id, 'w-7 h-7')}
+              <div>
+                <div class="text-[10px] font-bold text-slate-400">2° Candidato</div>
+                <div class="text-xs font-extrabold text-slate-900">${fav2.team.short} · ${fmtPct(fav2.champ)}</div>
+              </div>
+            </div>
+            <div onclick="selectTeamAndScroll(${fav3.team.id})" class="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/90 border border-slate-200/90 hover:border-amber-300 cursor-pointer transition">
+              ${getTeamCrestSVG(fav3.team.id, 'w-7 h-7')}
+              <div>
+                <div class="text-[10px] font-bold text-slate-400">3° Candidato</div>
+                <div class="text-xs font-extrabold text-slate-900">${fav3.team.short} · ${fmtPct(fav3.champ)}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const maxChamp = Math.max(1, contenders[0].champ);
+
+      tbody.innerHTML = contenders.map((row) => {
+        const isSel = row.team.id === selectedTeamId;
+        const champBarW = row.champ === 0 ? 0 : Math.max(4, (row.champ / maxChamp) * 100);
+
+        return `
+          <tr
+            onclick="selectTeamAndScroll(${row.team.id})"
+            class="cursor-pointer transition hover:bg-slate-50 ${isSel ? 'bg-emerald-50/60' : ''}"
+          >
+            <td class="py-2.5 px-3 text-center font-extrabold text-slate-600">#${row.team.seed}</td>
+            <td class="py-2.5 px-3">
+              <div class="flex items-center gap-2.5">
+                ${getTeamCrestSVG(row.team.id, 'w-7 h-7')}
+                <div>
+                  <span class="font-display font-bold text-slate-900">${row.team.name}</span>
+                  <span class="ml-1.5 text-[11px] text-slate-400 font-semibold">${row.team.pts} pts</span>
+                </div>
+              </div>
+            </td>
+            <td class="py-2.5 px-3 text-right font-extrabold text-emerald-700">${fmtPct(row.sfReach)}</td>
+            <td class="py-2.5 px-3 text-right font-extrabold text-indigo-700">${fmtPct(row.finalReach)}</td>
+            <td class="py-2.5 px-3 text-right font-semibold text-slate-500">${fmtPct(row.qfExit)}</td>
+            <td class="py-2.5 px-3 text-right font-semibold text-slate-500">${fmtPct(row.sfExit)}</td>
+            <td class="py-2.5 px-3 text-right font-semibold text-slate-500">${fmtPct(row.runnerUp)}</td>
+            <td class="py-2.5 px-3 text-right">
+              <div class="inline-flex items-center justify-end gap-2 min-w-[95px]">
+                <div class="w-14 h-2 bg-slate-100 rounded-full overflow-hidden hidden sm:block">
+                  <div class="h-full bg-amber-400 rounded-full" style="width: ${champBarW.toFixed(1)}%"></div>
+                </div>
+                <span class="font-display font-extrabold text-slate-900">${fmtPct(row.champ)}</span>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    /**
+     * Renderiza la Tabla General Final tras la Jornada 17 (18 equipos)
+     */
+    function renderFinalTable() {
+      const tbody = document.getElementById('final-table-body');
+
+      tbody.innerHTML = TEAMS.map((t) => {
+        const gd = t.gf - t.ga;
+        const gdStr = gd > 0 ? `+${gd}` : `${gd}`;
+        const isQualified = t.id < 8;
+        const isSel = t.id === selectedTeamId;
+        const pIdx = teamRatings[t.id].powerIndex;
+
+        return `
+          <tr
+            onclick="selectTeamAndScroll(${t.id})"
+            class="cursor-pointer transition hover:bg-slate-50 ${isSel ? 'bg-emerald-50/70' : ''} ${!isQualified ? 'opacity-65' : ''}"
+          >
+            <td class="py-2.5 px-3 text-center font-extrabold ${isQualified ? 'text-emerald-700' : 'text-slate-500'}">${t.seed}</td>
+            <td class="py-2.5 px-3">
+              <div class="flex items-center gap-2.5">
+                ${getTeamCrestSVG(t.id, 'w-7 h-7')}
+                <div>
+                  <div class="font-display font-bold text-slate-900">${t.name}</div>
+                  ${t.id === 7 ? '<span class="text-[10px] font-bold text-emerald-700">▲ Último boleto a Liguilla (por DG)</span>' : ''}
+                </div>
+              </div>
+            </td>
+            <td class="py-2.5 px-2.5 text-center font-semibold text-slate-500">17</td>
+            <td class="py-2.5 px-2.5 text-center font-extrabold text-slate-900">${t.pts}</td>
+            <td class="py-2.5 px-2.5 text-center font-semibold text-slate-600">${t.gf}</td>
+            <td class="py-2.5 px-2.5 text-center font-semibold text-slate-600">${t.ga}</td>
+            <td class="py-2.5 px-2.5 text-center font-bold ${gd >= 0 ? 'text-slate-700' : 'text-rose-500'}">${gdStr}</td>
+            <td class="py-2.5 px-3 text-center">
+              <span class="px-2 py-0.5 rounded-md text-xs font-extrabold ${pIdx >= 110 ? 'bg-emerald-100 text-emerald-800' : pIdx >= 95 ? 'bg-slate-100 text-slate-700' : 'bg-rose-50 text-rose-700'}">
+                ${pIdx}
+              </span>
+            </td>
+            <td class="py-2.5 px-3 text-right">
+              ${isQualified
+                ? `<span class="font-display font-extrabold text-amber-700">🏆 ${fmtPct(simResults.champCounts[t.id])}</span>`
+                : `<span class="text-xs font-bold text-rose-600">Eliminado</span>`
+              }
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderAll() {
+      renderTeamSelector();
+      renderTeamDashboard();
+      renderQuarterFinalSimulator();
+      renderBracketsTab();
+      renderFinalTable();
+    }
+
+    /**
+     * ============================================================================
+     * 6. ACCIONES INTERACTIVAS DEL USUARIO
+     * ============================================================================
+     */
+    function selectTeam(teamId) {
+      selectedTeamId = teamId;
+      saveStateToStorage();
+      renderAll();
+    }
+
+    function selectTeamAndScroll(teamId) {
+      selectedTeamId = teamId;
+      saveStateToStorage();
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function openBracketsView() {
+      switchSecondaryTab('brackets');
+      const sec = document.getElementById('secondary-tabs-section');
+      if (sec) {
+        sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    function openIdaSimulatorView() {
+      switchSecondaryTab('qf');
+      const sec = document.getElementById('secondary-tabs-section');
+      if (sec) {
+        sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    function toggleCardPoissonMatrix(cardId, leg) {
+      openMatrixLegByCard[cardId] = openMatrixLegByCard[cardId] === leg ? null : leg;
+      renderQuarterFinalSimulator();
+    }
+
+    function applyScoreFromMatrix(stage, keyOrSlot, leg, homeGoals, awayGoals) {
+      const st = getStageSeriesState(stage, keyOrSlot);
+      if (leg === 'ida') {
+        st.idaLow = homeGoals;
+        st.idaHigh = awayGoals;
+      } else {
+        st.vueHigh = homeGoals;
+        st.vueLow = awayGoals;
+      }
+      st.override = null;
+      saveStateToStorage();
+      runMonteCarloSimulation();
+      renderAll();
+    }
+
+    function setExplorerTeams(highId, lowId) {
+      explorerHighId = highId;
+      explorerLowId = lowId;
+      renderPoissonExplorer();
+    }
+
+    function stepSeriesGoal(stage, keyOrSlot, field, delta) {
+      const st = getStageSeriesState(stage, keyOrSlot);
+      const isIda = field === 'idaLow' || field === 'idaHigh';
+      if (isIda) {
+        if (st.idaLow === null) st.idaLow = 0;
+        if (st.idaHigh === null) st.idaHigh = 0;
+      } else {
+        if (st.vueHigh === null) st.vueHigh = 0;
+        if (st.vueLow === null) st.vueLow = 0;
+      }
+      st[field] = Math.max(0, Math.min(15, st[field] + delta));
+      st.override = null;
+      saveStateToStorage();
+      runMonteCarloSimulation();
+      renderAll();
+    }
+
+    function setSeriesGoalInput(stage, keyOrSlot, field, rawValue) {
+      const st = getStageSeriesState(stage, keyOrSlot);
+      const trimmed = String(rawValue ?? '').trim();
+      const isIda = field === 'idaLow' || field === 'idaHigh';
+      const pairField =
+        field === 'idaLow'
+          ? 'idaHigh'
+          : field === 'idaHigh'
+          ? 'idaLow'
+          : field === 'vueHigh'
+          ? 'vueLow'
+          : 'vueHigh';
+
+      if (trimmed === '') {
+        if (st[pairField] === null || st[pairField] === 0) {
+          st[field] = null;
+          st[pairField] = null;
+        } else {
+          st[field] = 0;
+        }
+      } else {
+        const parsed = parseInt(trimmed, 10);
+        const clamped = Number.isNaN(parsed) ? 0 : Math.max(0, Math.min(15, parsed));
+        if (st[pairField] === null) st[pairField] = 0;
+        st[field] = clamped;
+      }
+      st.override = null;
+      saveStateToStorage();
+      runMonteCarloSimulation();
+      renderAll();
+    }
+
+    function clearLegScore(stage, keyOrSlot, leg) {
+      const st = getStageSeriesState(stage, keyOrSlot);
+      if (leg === 'ida') {
+        st.idaLow = null;
+        st.idaHigh = null;
+      } else {
+        st.vueHigh = null;
+        st.vueLow = null;
+      }
+      saveStateToStorage();
+      runMonteCarloSimulation();
+      renderAll();
+    }
+
+    function clearSeriesState(stage, keyOrSlot) {
+      if (stage === 'qf') {
+        qfSeriesState[keyOrSlot] = createEmptySeriesState();
+      } else if (stage === 'sf') {
+        delete sfSeriesMap[keyOrSlot];
+      } else {
+        delete finalSeriesMap[keyOrSlot];
+      }
+      saveStateToStorage();
+      runMonteCarloSimulation();
+      renderAll();
+    }
+
+    function triggerResimulation() {
+      const icon = document.getElementById('resim-icon');
+      icon.classList.remove('spin-trigger');
+      void icon.offsetWidth;
+      icon.classList.add('spin-trigger');
+
+      runMonteCarloSimulation();
+      renderAll();
+    }
+
+    function setSeriesOverride(stage, keyOrSlot, outcome) {
+      const st = getStageSeriesState(stage, keyOrSlot);
+      st.override = outcome;
+      saveStateToStorage();
+      runMonteCarloSimulation();
+      renderAll();
+    }
+
+    function resetAllOverrides() {
+      qfSeriesState = [
+        createEmptySeriesState(),
+        createEmptySeriesState(),
+        createEmptySeriesState(),
+        createEmptySeriesState(),
+      ];
+      sfSeriesMap = {};
+      finalSeriesMap = {};
+      saveStateToStorage();
+      runMonteCarloSimulation();
+      renderAll();
+    }
+
+    function switchSecondaryTab(tabName) {
+      activeSecondaryTab = tabName;
+      const tabs = ['qf', 'brackets', 'table'];
+
+      tabs.forEach((t) => {
+        const panel = document.getElementById(`tab-panel-${t}`);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        if (t === tabName) {
+          panel.classList.remove('hidden');
+          btn.className = 'px-4 py-2.5 rounded-t-2xl text-xs sm:text-sm font-bold border-b-2 border-emerald-600 text-emerald-700 bg-white transition cursor-pointer';
+        } else {
+          panel.classList.add('hidden');
+          btn.className = 'px-4 py-2.5 rounded-t-2xl text-xs sm:text-sm font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition cursor-pointer';
+        }
+      });
+    }
+
+    // Inicialización al cargar: ejecuta las 100,000 simulaciones de la Liguilla Apertura 2026
+    window.addEventListener('DOMContentLoaded', () => {
+      loadSavedState();
+      runMonteCarloSimulation();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
